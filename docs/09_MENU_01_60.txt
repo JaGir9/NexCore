@@ -1,0 +1,204 @@
+NEXCORE | REFERENSI MENU 01-60
+================================
+01. Create AES-256 password ZIP
+    Command: python NexCore.py zip-aes "PATH_INPUT"
+    Lihat 02_AUTO_ENGINE.txt
+
+02. Open AES / ZipCrypto ZIP with password
+    Command: python NexCore.py unzip-password "PATH_INPUT"
+    Lihat 02_AUTO_ENGINE.txt
+
+03. Create encrypted 7z archive
+    Command: python NexCore.py sevenzip "PATH_INPUT"
+    Lihat 02_AUTO_ENGINE.txt
+
+04. Extract trusted 7z / RAR archive
+    Command: python NexCore.py sevenzip-extract "PATH_INPUT"
+    Lihat 02_AUTO_ENGINE.txt
+
+05. OpenPGP symmetric encryption
+    Command: python NexCore.py gpg-encrypt "PATH_INPUT"
+    Lihat 02_AUTO_ENGINE.txt
+
+06. OpenPGP decrypt with local key / password
+    Command: python NexCore.py gpg-decrypt "PATH_INPUT"
+    Lihat 02_AUTO_ENGINE.txt
+
+07. age passphrase encryption
+    Command: python NexCore.py age-encrypt "PATH_INPUT"
+    Lihat 03_NXC_SECURITY.txt
+
+08. age decrypt with passphrase / identity
+    Command: python NexCore.py age-decrypt "PATH_INPUT"
+    Lihat 03_NXC_SECURITY.txt
+
+09. Fernet encrypt file with key
+    Command: python NexCore.py fernet-encrypt "PATH_INPUT"
+    Lihat 03_NXC_SECURITY.txt
+
+10. Fernet decrypt with key
+    Command: python NexCore.py fernet-decrypt "PATH_INPUT"
+    Lihat 03_NXC_SECURITY.txt
+
+11. Generate Fernet key
+    Command: python NexCore.py fernet-keygen
+    Lihat 07_ARCHIVE_CODECS.txt
+
+12. OpenSSL AES-256-CBC PBKDF2 recovery
+    Command: python NexCore.py openssl-decrypt "PATH_INPUT"
+    Lihat 07_ARCHIVE_CODECS.txt
+
+13. Open password-protected PDF
+    Command: python NexCore.py pdf-unlock "PATH_INPUT"
+    Lihat 04_BUILD_ANDROID.txt
+
+14. Open password-protected Office file
+    Command: python NexCore.py office-unlock "PATH_INPUT"
+    Lihat 05_APK_TOOLS.txt
+
+15. Create TAR archive
+    Command: python NexCore.py tar "PATH_INPUT"
+    Lihat 05_APK_TOOLS.txt
+
+16. Extract TAR archive safely
+    Command: python NexCore.py untar "PATH_INPUT"
+    Lihat 05_APK_TOOLS.txt
+
+17. BZIP2 compress file
+    Command: python NexCore.py bzip2 "PATH_INPUT"
+    Lihat 05_APK_TOOLS.txt
+
+18. BZIP2 decompress file
+    Command: python NexCore.py bunzip2 "PATH_INPUT"
+    Lihat 05_APK_TOOLS.txt
+
+19. XZ compress file
+    Command: python NexCore.py xz "PATH_INPUT"
+    Lihat 05_APK_TOOLS.txt
+
+20. XZ decompress file
+    Command: python NexCore.py unxz "PATH_INPUT"
+    Lihat 05_APK_TOOLS.txt
+
+21. List ZIP-compatible / TAR archive
+    Command: python NexCore.py archive-list "PATH_INPUT"
+    Lihat 05_APK_TOOLS.txt
+
+22. Verify ZIP CRC / AES authentication
+    Command: python NexCore.py archive-test "PATH_INPUT"
+    Lihat 05_APK_TOOLS.txt
+
+23. Verify expected SHA-256
+    Command: python NexCore.py verify-checksum "PATH_INPUT"
+    Lihat 07_ARCHIVE_CODECS.txt
+
+24. Inspect APK package / manifest
+    Command: python NexCore.py apk-info "PATH_INPUT"
+    Lihat 07_ARCHIVE_CODECS.txt
+
+25. Build universal APK set with bundletool
+    Command: python NexCore.py aab-to-apks "PATH_INPUT"
+    Lihat 07_ARCHIVE_CODECS.txt
+
+26. Create AES-256 password ZIP
+    Command: python NexCore.py zip-aes "PATH_INPUT"
+    Lihat 07_ARCHIVE_CODECS.txt
+
+27. Open AES / ZipCrypto ZIP with password
+    Command: python NexCore.py unzip-password "PATH_INPUT"
+    Lihat 07_ARCHIVE_CODECS.txt
+
+28. Create encrypted 7z archive
+    Command: python NexCore.py sevenzip "PATH_INPUT"
+    Lihat 07_ARCHIVE_CODECS.txt
+
+29. Extract trusted 7z / RAR archive
+    Command: python NexCore.py sevenzip-extract "PATH_INPUT"
+    Lihat 04_BUILD_ANDROID.txt
+
+30. OpenPGP symmetric encryption
+    Command: python NexCore.py gpg-encrypt "PATH_INPUT"
+    Lihat 08_SYSTEM_MANAGEMENT.txt
+
+31. OpenPGP decrypt with local key / password
+    Command: python NexCore.py gpg-decrypt "PATH_INPUT"
+    Lihat 08_SYSTEM_MANAGEMENT.txt
+
+32. age passphrase encryption
+    Command: python NexCore.py age-encrypt "PATH_INPUT"
+    Lihat 08_SYSTEM_MANAGEMENT.txt
+
+33. age decrypt with passphrase / identity
+    Command: python NexCore.py age-decrypt "PATH_INPUT"
+    Lihat 08_SYSTEM_MANAGEMENT.txt
+
+34. Fernet encrypt file with key
+    Command: python NexCore.py fernet-encrypt "PATH_INPUT"
+    Lihat 08_SYSTEM_MANAGEMENT.txt
+
+35. Fernet decrypt with key
+    Command: python NexCore.py fernet-decrypt "PATH_INPUT"
+    Lihat 08_SYSTEM_MANAGEMENT.txt
+
+36. Generate Fernet key
+    Command: python NexCore.py fernet-keygen
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+37. OpenSSL AES-256-CBC PBKDF2 recovery
+    Command: python NexCore.py openssl-decrypt "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+38. Open password-protected PDF
+    Command: python NexCore.py pdf-unlock "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+39. Open password-protected Office file
+    Command: python NexCore.py office-unlock "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+40. Create TAR archive
+    Command: python NexCore.py tar "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+41. Extract TAR archive safely
+    Command: python NexCore.py untar "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+42. BZIP2 compress file
+    Command: python NexCore.py bzip2 "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+43. BZIP2 decompress file
+    Command: python NexCore.py bunzip2 "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+44. XZ compress file
+    Command: python NexCore.py xz "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+45. XZ decompress file
+    Command: python NexCore.py unxz "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+46. List ZIP-compatible / TAR archive
+    Command: python NexCore.py archive-list "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+47. Verify ZIP CRC / AES authentication
+    Command: python NexCore.py archive-test "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+48. Verify expected SHA-256
+    Command: python NexCore.py verify-checksum "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+49. Inspect APK package / manifest
+    Command: python NexCore.py apk-info "PATH_INPUT"
+    Lihat 06_OTHER_ENCRYPTION.txt
+
+50. Build universal APK set with bundletool
+    Command: python NexCore.py aab-to-apks "PATH_INPUT"
+    Lihat 07_ARCHIVE_CODECS.txt
+
+00. Exit
+Gunakan --help untuk parameter CLI. Batch memerlukan input dan --operation.
