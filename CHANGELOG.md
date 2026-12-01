@@ -1,0 +1,3 @@
+# Changelog
+## 1.0.0
+Initial CLI implementation: 35 interactive menu entries, direct commands, authenticated NXC file/folder archives, ZIP/GZIP/Base64/hex, SHA-256, format detection, batch processing, Gradle/Flutter/Android-subproject/Buildozer build adapters, static HTML project generation, optional JADX/Apktool/PYC adapters, APK signing and verification, local diagnostics and embedded core self-tests. External Android/compiler integration is not yet end-to-end validated. Single-file arbitrary Java/Kotlin/Python to APK is not supported; use a compatible project. Release signing and R8 depend on project configuration.
