@@ -1,0 +1,17 @@
+NEXCORE | LINUX / MACOS
+========================
+Instal Python 3.11/3.12, Git, pip, venv melalui package manager.
+Debian/Ubuntu mungkin memerlukan python3-venv.
+    git clone https://github.com/JaGir9/NexCore.git
+    cd NexCore
+    sh setup.sh
+    sh START.sh
+    . .venv/bin/activate
+    python NexCore.py doctor
+Instal JDK/SDK/Gradle sesuai proyek jika perlu build Android.
+Atur JAVA_HOME, ANDROID_HOME dan PATH di shell profile.
+macOS SDK default ~/Library/Android/sdk, Linux ~/Android/Sdk.
+7-Zip, GPG, age, OpenSSL, JADX, Apktool tersedia melalui paket atau
+rilis resmi masing-masing; tambahkan executable ke PATH.
+Buildozer hanya Linux debug di adapter saat ini. Termux tidak didukung
+sebagai build target penuh. Update: git pull --ff-only && sh setup.sh.
