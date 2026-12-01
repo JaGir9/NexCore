@@ -1,0 +1,55 @@
+NEXCORE | BUILD ANDROID
+======================
+Syarat: Java, Android SDK, Gradle atau wrapper dan dependensi proyek.
+Lihat 01_INSTALL_WINDOWS.txt. Build menjalankan kode proyek, jadi
+hanya build proyek milik sendiri/yang telah ditinjau. Konfirmasi YES.
+Flag --trusted hanya untuk proyek terpercaya, bukan untuk melewati review.
+
+FOLDER TO APK (04)
+    python NexCore.py build "D:\Projects\SmartDoc"
+Proyek Gradle perlu settings.gradle(.kts), app/build.gradle(.kts),
+manifest, source, plugin dan dependencies yang benar.
+Output debug APK (default), build.log dan checksums.sha256.
+
+ZIP TO APK (04)
+    python NexCore.py build "D:\Projects\SmartDoc.zip"
+ZIP harus berisi proyek Android valid, bukan sekadar file apa saja.
+NexCore mengekstrak, mendeteksi root, menyalin proyek, build.
+Jika ZIP adalah container APK yang sudah ada, gunakan menu 15, bukan build.
+NXC TO APK (04)
+    python NexCore.py build SmartDoc.nxc
+Password diperlukan. Source diekstrak sementara, kemudian build.
+FOLDER TO ZIP + APK + AAB (13)
+    python NexCore.py package SmartDoc
+Menyimpan ZIP plaintext dan hasil build APK/AAB. Jangan unggah ZIP rahasia.
+FULL SECURE BUILD (05)
+    python NexCore.py secure-build SmartDoc
+Menyimpan backup NXC dan build release APK/AAB. R8 dan signing wajib
+dikonfigurasi di proyek untuk hasil release yang sesuai. NexCore tidak
+menjamin obfuscation otomatis pada semua proyek atau mengganti key sendiri.
+Jika compiler gagal, backup NXC yang sudah diverifikasi dapat tetap tersimpan.
+Build release biasa:
+    python NexCore.py build SmartDoc --release --bundle
+AAB bukan APK dan tidak langsung diinstal. Untuk Play gunakan persyaratan
+target SDK dan signing yang berlaku saat publikasi.
+
+FILE SATUAN HTML (29 / 04)
+    python NexCore.py prepare-web index.html
+    python NexCore.py build index.html
+Template WebView lokal, tanpa internet permission dan tanpa native JS bridge.
+Folder HTML dengan index.html juga didukung. Template SDK35, AGP8.7.3,
+Gradle8.9, JDK17. Ubah app ID, nama, versi, ikon dan signing untuk produksi.
+Satu file Java/Kotlin/Python dapat dienkripsi, tetapi tidak otomatis jadi
+APK: perlu Android Activity, manifest, dependencies dan proyek kompatibel.
+
+FLUTTER: pubspec.yaml + android/, Flutter SDK terpasang.
+REACT NATIVE: proyek android/ siap build, package-lock.json dan npm.
+CAPACITOR: sinkronisasi aset/native project harus disiapkan dahulu;
+adapter otomatis saat ini menolak konfigurasi yang belum didukung.
+BUILDOZER: Linux, buildozer.spec, debug APK saja; bukan Windows native.
+C/C++: perlu proyek Android NDK/CMake valid; bukan compiler universal.
+
+HASIL: output unik di ~/.nexcore/output, APK/AAB, checksums, build.log.
+APK diverifikasi dengan apksigner. AAB release diperiksa jarsigner.
+Cek sertifikat yang diharapkan, bukan hanya status signature valid.
+Untuk update APK pertahankan applicationId dan signing key yang sama.
