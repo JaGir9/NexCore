@@ -1,0 +1,37 @@
+NEXCORE | PRAKTIK
+===================
+A. UJI CORE
+    setup.bat
+    .venv\Scripts\activate.bat
+    python NexCore.py self-test
+B. SCRIPT SATUAN
+    echo print("hello")>example.py
+    python NexCore.py keygen
+    python NexCore.py encode example.py
+Catat path NXC dan password acak offline.
+    python NexCore.py decode "PATH_NXC"
+    python NexCore.py compare example.py --other "PATH_RESTORED\example.py"
+C. FOLDER
+    mkdir Demo
+    echo hello>Demo\hello.txt
+    python NexCore.py zip Demo
+    python NexCore.py extract "PATH_ZIP"
+    python NexCore.py encode Demo
+    python NexCore.py verify "PATH_NXC"
+D. ZIP BERPASSWORD
+    python NexCore.py zip-aes Demo
+    python NexCore.py auto-decode "PATH_ZIP_AES"
+E. APK CONTAINER
+    python NexCore.py apk-to-zip app.apk
+    python NexCore.py zip-to-apk "PATH_ZIP"
+    python NexCore.py verify-apk "PATH_APK"
+F. HTML KE APK
+Setelah SDK/JDK/Gradle terpasang:
+    echo ^<h1^>Hello NexCore^</h1^> > index.html
+    python NexCore.py build index.html
+Konfirmasi YES. Debug APK hanya untuk tes.
+G. PROYEK ANDROID VALID
+    python NexCore.py package SmartDoc
+    python NexCore.py secure-build SmartDoc
+Secure build membutuhkan release signing pada proyek.
+Gunakan path aktual hasil yang dicetak, bukan PATH_NXC secara literal.
