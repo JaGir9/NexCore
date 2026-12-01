@@ -1,0 +1,27 @@
+NEXCORE | SYSTEM MANAGEMENT
+============================
+30 CHECKSUM
+    python NexCore.py checksum SmartDoc
+SHA-256 setiap file dan manifest folder; tidak mengubah file.
+31 COMPARE
+    python NexCore.py compare SmartDoc --other Restored
+Membandingkan nama relatif dan isi; nama root berbeda dapat memengaruhi
+hasil. Bukan perbandingan visual source atau metadata OS.
+32 DOCTOR
+    python NexCore.py doctor
+Memeriksa Python, SDK, executable eksternal dan library tambahan.
+33 INSTALL PYTHON
+    python NexCore.py install-python
+Memasang requirements.txt, bukan seluruh SDK eksternal.
+34 SELF TEST
+    python NexCore.py self-test
+Menjalankan core dan extended tests. Pengujian compiler terpisah.
+35 HISTORY
+    python NexCore.py history
+Daftar direktori output terbaru. Build log disimpan di dalam output.
+58 VERIFY CHECKSUM
+    python NexCore.py verify-checksum app.apk --expected HASH_64_HEX
+Gunakan checksum dari sumber tepercaya. Hash saja bukan tanda tangan.
+UPDATE Windows: UPDATE.bat atau git pull --ff-only lalu setup.bat.
+Update dari ZIP: download dan ekstrak ke folder baru, setup kembali.
+Output default di luar repo. Jangan hapus file kunci/backup saat update.
