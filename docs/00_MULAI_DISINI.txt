@@ -1,0 +1,29 @@
+NEXCORE 2.0.0 | PRIVATE DEVELOPER EDITION
+========================================
+Tujuan: satu script utama Python, menu terminal, file satuan/folder/batch,
+backup terenkripsi, konversi arsip dan build proyek Android.
+Tidak ada biaya token API. Pengoperasian lokal setelah alat terpasang.
+
+URUTAN BACA
+01_INSTALL_WINDOWS.txt        instalasi dari nol
+02_AUTO_ENGINE.txt            auto detect, encode, decode, build, batch
+03_NXC_SECURITY.txt           password, backup, verifikasi
+04_BUILD_ANDROID.txt          folder/ZIP/NXC/HTML ke APK dan AAB
+05_APK_TOOLS.txt              APK ke ZIP, ekstrak, decompile, signing
+06_OTHER_ENCRYPTION.txt       ZIP AES, 7z, RAR, GPG, age, Fernet, Office, PDF
+07_ARCHIVE_CODECS.txt          ZIP, TAR, GZIP, BZIP2, XZ, Base64, Hex
+08_SYSTEM_MANAGEMENT.txt      checksum, doctor, self-test, update
+09_MENU_01_60.txt             referensi setiap menu
+10_TROUBLESHOOTING.txt        diagnosis dan solusi
+11_OFFLINE_SECURITY.txt       penggunaan offline dan batas keamanan
+12_EXAMPLES.txt               latihan dari awal
+13_INSTALL_LINUX_MAC.txt      instalasi selain Windows
+
+Quick start Windows: jalankan setup.bat, lalu START.bat.
+Akses CLI: aktifkan .venv dengan .venv\Scripts\activate.bat.
+Output default: %USERPROFILE%\.nexcore\output.
+Setiap operasi menulis ke subfolder unik. File sumber tidak dihapus.
+NexCore v2 mendukung 60 pilihan menu. Adapter eksternal memerlukan tool
+yang sesuai. Tidak ada jaminan semua proyek dapat dibangun, semua
+enkripsi dapat dibuka, atau APK tidak dapat dibongkar.
+Status: kode diunggah, self-test tersedia, pengujian nyata belum dikonfirmasi.
