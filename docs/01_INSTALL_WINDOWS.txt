@@ -1,0 +1,72 @@
+NEXCORE 2.0 | WINDOWS 10/11
+==========================
+Target: komputer Windows 64-bit. Gunakan CMD untuk semua perintah ini.
+Python 3.11/3.12 direkomendasikan. Build Android memerlukan penyimpanan
+beberapa GB, RAM sesuai proyek, internet pada instalasi/unduhan awal.
+
+LANGKAH 1: PYTHON
+Buka https://www.python.org/downloads/
+Instal Python, centang Add Python to PATH. Buka CMD baru.
+    py -3 --version
+Jika py tidak ada, coba python --version.
+
+LANGKAH 2: GITHUB
+Instal Git dari https://git-scm.com/downloads/
+    git clone https://github.com/JaGir9/NexCore.git
+    cd NexCore
+Login sesuai permintaan Git Credential Manager; repository private.
+Alternatif: login GitHub di browser, Code > Download ZIP, ekstrak,
+buka CMD di folder hasil ekstrak. Jangan menaruh token dalam URL.
+
+LANGKAH 3: CORE
+    setup.bat
+Installer membuat .venv, memasang requirements dan menjalankan self-test.
+Jika instalasi gagal, jangan lanjut sebelum memperbaiki error.
+    START.bat
+Atau:
+    .venv\Scripts\activate.bat
+    python NexCore.py
+Untuk diagnostik:
+    python NexCore.py doctor
+
+LANGKAH 4: ANDROID (opsional jika ingin build)
+Instal JDK 17 untuk template HTML, dari https://adoptium.net/
+Instal Android Studio dari https://developer.android.com/studio
+SDK Manager: platform API 35 untuk template bawaan, Build Tools 35.0.0,
+Platform Tools, Android SDK Command-line Tools (latest).
+Terima lisensi yang ditampilkan. Proyek lain mungkin butuh SDK/JDK lain.
+Atur Environment Variables Windows:
+ JAVA_HOME = direktori JDK yang sebenarnya
+ ANDROID_HOME = %LOCALAPPDATA%\Android\Sdk (jika lokasi default)
+ PATH: tambahkan %JAVA_HOME%\bin dan %ANDROID_HOME%\platform-tools.
+Untuk template HTML tanpa Gradle wrapper, unduh Gradle 8.9 dari
+https://gradle.org/releases/ dan tambahkan folder bin ke PATH.
+Buka CMD baru, aktifkan .venv, jalankan:
+    java -version
+    gradle --version
+    python NexCore.py doctor
+SDK Manager boleh ditutup; build berlangsung melalui terminal.
+
+LANGKAH 5: ALAT DECODE OPSIONAL
+7-Zip: https://www.7-zip.org/ (NexCore mencari Program Files/7-Zip).
+JADX: https://github.com/skylot/jadx/releases (tambahkan bin ke PATH).
+Apktool: https://apktool.org/docs/install/ (launcher dan JAR).
+Gpg4win: https://www.gpg4win.org/ (gpg dan pinentry).
+age: https://github.com/FiloSottile/age/releases (age.exe di PATH).
+OpenSSL: gunakan distribusi Windows tepercaya atau WSL untuk alat
+yang tidak tersedia di Windows. Pastikan openssl version berhasil.
+bundletool: https://github.com/google/bundletool/releases (JAR lokal).
+Flutter: https://docs.flutter.dev/install (flutter doctor).
+Node.js: https://nodejs.org/ (npm untuk proyek Android yang disiapkan).
+Python decompile:
+    .venv\Scripts\activate.bat
+    python -m pip install uncompyle6 decompyle3
+Tidak semua versi PYC didukung. Buildozer membutuhkan Linux.
+Semua alat ini opsional, instal sesuai kebutuhan, bukan wajib semuanya.
+
+LANGKAH 6: CEK FINAL
+    python NexCore.py doctor
+    python NexCore.py self-test
+    START.bat
+NOT FOUND untuk alat opsional bukan kegagalan core.
+Jangan memasukkan password, keystore atau data privat ke GitHub.
