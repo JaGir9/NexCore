@@ -141,7 +141,7 @@ def validate_zip(z, allow_encrypted=False):
         key = "/".join(parts).casefold()
         if key in seen:
             fail("Duplicate archive entry: " + item.filename)
-        seen[key] = item.is_dir()
+        seen[key] = item.filename.endswith("/")
         mode = (item.external_attr >> 16) & 0xFFFF
         if stat.S_IFMT(mode) not in (0, stat.S_IFREG, stat.S_IFDIR):
             fail("Special archive entry refused: " + item.filename)
@@ -165,7 +165,7 @@ def zip_extract(p, dest, secret=None):
             total = 0
             for item in infos:
                 out = dest.joinpath(*safe_name(item.filename))
-                if item.is_dir():
+                if item.filename.endswith("/"):
                     out.mkdir(parents=True, exist_ok=True)
                     continue
                 out.parent.mkdir(parents=True, exist_ok=True)
@@ -354,8 +354,12 @@ def detect(p):
     if b.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") and p.suffix.lower() in (".docx", ".xlsx", ".pptx", ".doc", ".xls", ".ppt"):
         return "office-ole-candidate"
     if b.startswith(b"BZh"):
+        if p.name.lower().endswith((".tar.bz2", ".tbz2")) and tarfile.is_tarfile(p):
+            return "tar"
         return "bzip2"
     if b.startswith(b"\xfd7zXZ\x00"):
+        if p.name.lower().endswith((".tar.xz", ".txz")) and tarfile.is_tarfile(p):
+            return "tar"
         return "xz"
     if p.suffix.lower() == ".tar" and tarfile.is_tarfile(p):
         return "tar"
@@ -364,6 +368,8 @@ def detect(p):
     if b.startswith(b"\xca\xfe\xba\xbe"):
         return "class"
     if b.startswith(b"\x1f\x8b"):
+        if p.name.lower().endswith((".tar.gz", ".tgz")) and tarfile.is_tarfile(p):
+            return "tar"
         return "gzip"
     if b.startswith((b"\x7fELF", b"MZ")):
         return "native"
@@ -425,6 +431,12 @@ def doctor():
             print(f"{name:15} {tool(name)}")
         except NexError:
             print(f"{name:15} NOT FOUND (optional unless needed)")
+    for name in ("pyzipper", "pypdf", "msoffcrypto"):
+        try:
+            __import__(name)
+            print(f"{name:15} OK")
+        except ImportError:
+            print(f"{name:15} NOT FOUND")
     print("Output:", OUTPUT.resolve())
 
 
@@ -588,11 +600,18 @@ def build(p, out, args, mode):
         kind = detect(p)
         if kind == "zip":
             unpacked = zip_extract(p, temp / "extracted")
-            root = build_root(unpacked)
-            root = copy_project(root, temp / "project")
+            items = list(unpacked.iterdir())
+            if len(items) == 1 and items[0].is_file() and detect(items[0]) == "source:HTML":
+                root = web_project(items[0], temp / "project")
+            else:
+                root = copy_project(build_root(unpacked), temp / "project")
         elif kind == "nxc":
             restored = decode(p, temp, password())
-            root = copy_project(build_root(restored), temp / "project")
+            items = list(restored.iterdir())
+            if len(items) == 1 and items[0].is_file() and detect(items[0]) == "source:HTML":
+                root = web_project(items[0], temp / "project")
+            else:
+                root = copy_project(build_root(restored), temp / "project")
         elif p.is_dir():
             root = copy_project(build_root(p), temp / "project")
         elif kind == "source:HTML":
@@ -738,6 +757,8 @@ def action(command, p, args):
                           "changed": sorted(k for k in a.keys() & b.keys() if a[k] != b[k])}, indent=2))
         return
     if command == "verify":
+        if detect(p) != "nxc":
+            fail("NXC archive required")
         return print(decode(p, None, password(), True))
     if command == "verify-apk":
         return run([tool("apksigner"), "verify", "--verbose", "--print-certs", p])
