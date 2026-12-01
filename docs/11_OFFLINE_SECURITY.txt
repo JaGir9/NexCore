@@ -1,0 +1,22 @@
+NEXCORE | OFFLINE & SECURITY
+===========================
+Tidak ada API AI, akun cloud, kuota token, atau layanan dekripsi wajib.
+Core lokal: NXC, AES ZIP, Fernet, PDF/Office, ZIP/TAR/codecs.
+Tool lokal: 7-Zip, GPG, age, OpenSSL, JADX, Apktool, compiler.
+Instalasi awal perlu internet atau media installer yang disiapkan.
+Untuk instal ulang Python offline pada OS/arsitektur/Python yang sama:
+    python -m pip download -r requirements.txt -d wheelhouse
+Di komputer tujuan, setelah venv dibuat dan diaktifkan:
+    python -m pip install --no-index --find-links=wheelhouse -r requirements.txt
+Siapkan juga SDK/JDK/Gradle dan cache proyek. Tidak semua build bisa offline
+karena build script dan dependency mungkin memerlukan jaringan.
+NexCore tidak menonaktifkan jaringan OS. Untuk jaminan isolasi, jalankan
+pada komputer offline atau VM dengan jaringan dinonaktifkan.
+Gunakan password yang sah; unknown encryption memerlukan algoritma/key.
+Hash tidak dapat dibalik secara umum. Base64/hex bukan encryption.
+APK tidak dapat dijamin bebas reverse engineering. Simpan NXC source.
+Jangan commit keystore, key, password, backup plaintext atau NXC sensitif.
+Periksa git status dan staged diff. .gitignore bukan jaminan.
+Simpan kunci terpisah, buat cadangan offline. Jangan hapus source asli
+sebelum menguji restore dan backup terpisah. File sementara dapat tersisa
+pada crash; gunakan disk encryption. Tidak ada audit keamanan independen.
