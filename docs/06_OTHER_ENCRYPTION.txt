@@ -1,0 +1,60 @@
+NEXCORE | OFFLINE DECRYPTION ADAPTERS
+====================================
+WAJIB: password/kunci yang sah. Tidak ada password cracking atau bypass.
+36 ZIP AES
+    python NexCore.py zip-aes SmartDoc
+ZIP AES-256 dengan password, file/folder. Nama file ZIP masih terlihat.
+37 ZIP PASSWORD
+    python NexCore.py unzip-password secret.zip
+Mendukung AES ZIP / ZipCrypto yang kompatibel dengan pyzipper.
+ZipCrypto lemah untuk enkripsi baru. Output plaintext ke extracted/.
+38 CREATE 7Z
+    python NexCore.py sevenzip SmartDoc
+Butuh 7-Zip, password diminta alat. Header encryption diaktifkan.
+39 OPEN 7Z/RAR
+    python NexCore.py sevenzip-extract secret.7z
+    python NexCore.py sevenzip-extract secret.rar
+Butuh 7-Zip, password diminta native tool (bisa beberapa kali).
+Hanya ekstrak arsip tepercaya. Tool eksternal bukan sandbox; untuk arsip
+tidak dikenal gunakan VM terisolasi, update 7-Zip, cek kapasitas disk.
+40 GPG ENCRYPT
+    python NexCore.py gpg-encrypt main.py
+Butuh GnuPG dan pinentry, mode symmetric AES256.
+41 GPG DECRYPT
+    python NexCore.py gpg-decrypt main.py.gpg
+Butuh password atau private key di keyring lokal. Tidak auto-fetch key.
+Jika ciphertext memakai public-key encryption, import private key sah
+secara manual lewat GnuPG. File .asc tidak selalu berisi pesan terenkripsi.
+42 AGE ENCRYPT
+    python NexCore.py age-encrypt main.py
+Butuh age. Mode passphrase.
+43 AGE DECRYPT
+    python NexCore.py age-decrypt file.age
+Atau untuk private identity:
+    python NexCore.py age-decrypt file.age --identity "D:\keys\age.txt"
+Mode passphrase tidak perlu identity file.
+44 FERNET ENCRYPT
+    python NexCore.py fernet-encrypt main.py
+45 FERNET DECRYPT
+    python NexCore.py fernet-decrypt main.py.fernet
+46 FERNET KEYGEN
+    python NexCore.py fernet-keygen
+Masukkan key Fernet yang dihasilkan, bukan sembarang password.
+Batas input 64 MiB. Fernet tidak memiliki magic header unik yang pasti.
+47 OPENSSL RECOVERY
+    python NexCore.py openssl-decrypt secret.enc --iterations 10000
+Hanya AES-256-CBC dengan PBKDF2 SHA256 dan iteration count yang tepat.
+Jika wrapped Base64: --openssl-base64. Password via OpenSSL.
+Header Salted__ tidak menunjukkan cipher/KDF lengkap. Mode CBC tidak
+memberi autentikasi; verifikasi hasil secara independen. Format lama,
+scrypt, cipher lain, salt length nonstandar tidak dijamin kompatibel.
+48 PDF UNLOCK
+    python NexCore.py pdf-unlock protected.pdf
+Masukkan password benar, menghasilkan PDF baru tidak terenkripsi.
+Signature digital pada PDF bisa tidak valid setelah perubahan.
+49 OFFICE UNLOCK
+    python NexCore.py office-unlock protected.docx
+Juga .xlsx dan .pptx terenkripsi Standard/Agile yang kompatibel.
+Bukan bypass sheet protection, DRM, legacy DOC/XLS/PPT atau file rusak.
+Dokumen hasil tidak otomatis dibuka/dijalankan.
+Semua mode di atas lokal setelah tools/dependensi tersedia.
