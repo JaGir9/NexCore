@@ -1,0 +1,31 @@
+NEXCORE | UNIVERSAL ENGINE
+==========================
+01 DETECT
+    python NexCore.py detect app.apk
+Membaca header, struktur ZIP, ekstensi, dan marker proyek.
+Menu interaktif 01 menampilkan tindakan sesuai jenis input.
+CLI detect hanya menampilkan informasi. Deteksi heuristik bukan bukti
+bahwa file aman/valid. PGP/Office/OpenSSL tertentu hanya kandidat.
+02 ENCODE
+    python NexCore.py encode main.py
+    python NexCore.py encode "D:\Projects\App"
+Output: nama asli + .nxc. Password minimal 16 karakter, konfirmasi.
+03 AUTO-DECODE
+    python NexCore.py auto-decode app.apk
+NXC -> decode, APK/DEX/JAR/CLASS/AAB -> JADX, ZIP -> extract,
+ZIP password -> unzip-password, 7z/RAR -> 7-Zip, GPG -> gpg,
+age -> age, PDF/Office -> adapter dokumen, PYC -> decompiler,
+GZIP/BZIP2/XZ/TAR -> extractor terkait.
+Fernet, Base64, hex dan OpenSSL cipher tertentu harus dipilih eksplisit.
+Auto decode tidak menebak password dan tidak menjalankan source hasil.
+04 BUILD
+    python NexCore.py build SmartDoc
+Auto pilih adapter Gradle, Flutter, subproyek Android, Buildozer atau HTML.
+05 SECURE BUILD
+    python NexCore.py secure-build SmartDoc
+Membuat backup NXC lalu release APK/AAB sesuai konfigurasi proyek.
+06 BATCH
+    python NexCore.py batch main.py Main.java --operation encode
+Setiap input diproses dan password diminta sesuai operasi.
+Operasi batch: encode, decode, auto-decode, zip, extract, build.
+Hasil disimpan terpisah; kesalahan satu input dilaporkan.
