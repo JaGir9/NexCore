@@ -1,0 +1,25 @@
+NEXCORE | ARCHIVES AND CODECS
+============================
+11 ZIP: python NexCore.py zip SmartDoc
+12 EXTRACT: python NexCore.py extract SmartDoc.zip
+23 BASE64 ENCODE: python NexCore.py base64-encode main.py
+24 BASE64 DECODE: python NexCore.py base64-decode main.py.out
+25 HEX ENCODE: python NexCore.py hex-encode main.py
+26 HEX DECODE: python NexCore.py hex-decode main.py.out
+27 GZIP: python NexCore.py gzip main.py
+28 GUNZIP: python NexCore.py gunzip main.py.gz
+50 TAR: python NexCore.py tar SmartDoc
+51 UNTAR: python NexCore.py untar SmartDoc.tar
+52 BZIP2: python NexCore.py bzip2 main.py
+53 BUNZIP2: python NexCore.py bunzip2 main.py.bz2
+54 XZ: python NexCore.py xz main.py
+55 UNXZ: python NexCore.py unxz main.py.xz
+56 LIST: python NexCore.py archive-list SmartDoc.zip
+57 TEST: python NexCore.py archive-test SmartDoc.zip
+TAR, TAR.GZ, TAR.BZ2, TAR.XZ didukung extractor TAR.
+ZIP password menggunakan menu 37. CRC tidak sama dengan kriptografi.
+Base64, Hex, GZIP, BZIP2, XZ, TAR dan ZIP biasa bukan enkripsi.
+Base64/Hex menggunakan pilihan eksplisit; output .out dapat diubah nama.
+Ekstraksi ZIP/TAR menolak traversal, link, konflik nama dan special file.
+Batas isi arsip: 16 GiB expanded, 100000 entries. Batas Base64/Hex 64 MiB.
+Gunakan format NXC jika perlu kerahasiaan dan autentikasi.
