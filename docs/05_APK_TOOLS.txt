@@ -1,0 +1,45 @@
+NEXCORE | APK DEVELOPMENT TOOLS
+================================
+14 APK TO ZIP
+    python NexCore.py apk-to-zip app.apk
+APK secara internal adalah ZIP-compatible. NexCore menyalin byte utuh
+dengan ekstensi .zip; tidak mengubahnya menjadi source Java asli.
+15 ZIP CONTAINER TO APK
+    python NexCore.py zip-to-apk app.zip
+Hanya untuk ZIP yang memang memiliki struktur APK. Verifikasi apksigner
+dijalankan. ZIP source project gunakan menu 04, bukan 15.
+12 APK EXTRACT
+    python NexCore.py extract app.apk
+Hasil: classes.dex, manifest biner, resource dan file lain.
+16 DECOMPILE JAVA
+    python NexCore.py decompile app.apk
+Butuh JADX. Mendukung APK/AAB/DEX/JAR/CLASS. Hasil Java adalah
+rekonstruksi, bukan source asli. Komentar/nama asli mungkin hilang.
+17 APKTOOL DECODE
+    python NexCore.py smali app.apk
+Butuh Apktool. Output smali dan resources yang dapat diperiksa.
+18 REBUILD
+    python NexCore.py rebuild "PATH_TO_DECODED_APK"
+Butuh apktool.yml. Menghasilkan APK unsigned; perlu signing.
+19 PYC TO PYTHON
+    python NexCore.py pyc main.pyc --engine uncompyle6
+Alternatif decompyle3. Dukungan bytecode tergantung versi alat.
+20 NATIVE HEADERS
+    python NexCore.py native libexample.so
+Butuh objdump. Bukan pemulihan source C/C++ asli.
+21 SIGN APK
+    keytool -genkeypair -v -keystore release.jks -alias release -keyalg RSA -keysize 3072 -validity 10000
+    python NexCore.py sign unsigned.apk --keystore release.jks --alias release
+Simpan keystore di luar repo. Password diminta alat signing.
+22 VERIFY APK
+    python NexCore.py verify-apk app.apk
+Periksa fingerprint sertifikat dan cocokkan dengan yang Anda harapkan.
+59 APK INFO
+    python NexCore.py apk-info app.apk
+Butuh aapt2; menampilkan package dan metadata manifest.
+60 AAB TO APKS
+    python NexCore.py aab-to-apks app.aab --bundletool "D:\tools\bundletool.jar"
+Membuat universal APK set untuk pengujian, memakai default debug signing
+bundletool jika tidak diberi key. Bukan APK distribusi release.
+Gunakan hanya file yang Anda miliki atau berizin. Jangan menjalankan
+kode hasil decompile yang belum ditinjau.
