@@ -1,0 +1,24 @@
+NEXCORE | NXC SECURITY ENGINE
+==============================
+07 DECODE: python NexCore.py decode "PATH_TO_FILE.nxc"
+Masukkan password asli. Output restored/ berisi file/folder asli.
+08 VERIFY: python NexCore.py verify "PATH_TO_FILE.nxc"
+Memeriksa autentikasi GCM dan integritas ZIP tanpa mengekstrak permanen.
+09 REKEY: python NexCore.py rekey "PATH_TO_FILE.nxc"
+Masukkan password lama lalu password baru dua kali. Arsip baru dibuat;
+arsip lama tidak dihapus. Verifikasi arsip baru sebelum menghapus lama.
+10 KEYGEN: python NexCore.py keygen
+Menghasilkan password acak berkekuatan 256 bit. Simpan offline.
+02 ENCODE: python NexCore.py encode file_or_folder
+Password minimal 16 karakter. Gunakan password acak, bukan nama/tanggal.
+
+FORMAT NXC v1
+Magic/version: 8 byte. Salt: 16 byte. Nonce: 12 byte.
+Argon2id v19: 64 MiB, 3 pass, 2 lane, kunci 32 byte.
+AES-256-GCM: ciphertext ZIP + tag 16 byte. Header diautentikasi.
+Nama/isi internal berada di dalam ZIP terenkripsi. Ukuran ciphertext
+masih terlihat. Format versi 1 dipertahankan untuk kompatibilitas.
+Tidak ada password master, backdoor, pemulihan kunci hilang.
+Hasil restore: isi byte asli, bukan semua metadata filesystem.
+Arsip sementara plaintext dibersihkan biasa, bukan secure erase.
+Gunakan komputer tepercaya dengan full disk encryption.
