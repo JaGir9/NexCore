@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""NexCore 1.0.0 - local archive, security and Android development CLI."""
+"""NexCore 2.0.0 - local archive, security and Android development CLI."""
 from __future__ import annotations
 
 import argparse
 import base64
+import bz2
+import lzma
+import tarfile
 import binascii
 import getpass
 import gzip
@@ -23,7 +26,7 @@ import unittest
 import zipfile
 from pathlib import Path, PurePosixPath
 
-VERSION = "1.0.0"
+VERSION = "2.0.0"
 MAGIC = b"NEXCORE\x01"
 HEADER = len(MAGIC) + 16 + 12
 TAG = 16
@@ -34,7 +37,7 @@ HOME = Path(os.environ.get("NEXCORE_HOME", str(Path.home() / ".nexcore"))).expan
 OUTPUT = HOME / "output"
 TOOLS = ("java", "keytool", "gradle", "sdkmanager", "apksigner", "zipalign",
          "flutter", "npm", "buildozer", "jadx", "apktool", "uncompyle6",
-         "decompyle3", "javap", "objdump", "jarsigner")
+         "decompyle3", "javap", "objdump", "jarsigner", "7z", "gpg", "age", "openssl", "aapt2")
 SOURCE = {".py": "Python", ".java": "Java", ".kt": "Kotlin",
           ".js": "JavaScript", ".ts": "TypeScript", ".html": "HTML",
           ".htm": "HTML", ".css": "CSS", ".c": "C", ".cpp": "C++",
@@ -127,7 +130,7 @@ def zip_create(p, dest):
     return dest
 
 
-def validate_zip(z):
+def validate_zip(z, allow_encrypted=False):
     infos = z.infolist()
     if len(infos) > MAX_ENTRIES:
         fail("Too many archive entries")
@@ -142,7 +145,7 @@ def validate_zip(z):
         mode = (item.external_attr >> 16) & 0xFFFF
         if stat.S_IFMT(mode) not in (0, stat.S_IFREG, stat.S_IFDIR):
             fail("Special archive entry refused: " + item.filename)
-        if item.flag_bits & 1:
+        if item.flag_bits & 1 and not allow_encrypted:
             fail("Password-protected ZIP is not supported by this extractor")
         total += item.file_size
         if total > MAX_EXPANDED:
@@ -154,11 +157,11 @@ def validate_zip(z):
     return infos
 
 
-def zip_extract(p, dest):
+def zip_extract(p, dest, secret=None):
     dest.mkdir(mode=0o700, parents=True, exist_ok=False)
     try:
-        with zipfile.ZipFile(p) as z:
-            infos = validate_zip(z)
+        with open_zip(p, secret) as z:
+            infos = validate_zip(z, allow_encrypted=secret is not None)
             total = 0
             for item in infos:
                 out = dest.joinpath(*safe_name(item.filename))
@@ -327,6 +330,8 @@ def detect(p):
     if zipfile.is_zipfile(p):
         with zipfile.ZipFile(p) as z:
             names = set(z.namelist())
+        if encrypted_zip(p):
+            return "encrypted-zip"
         if "AndroidManifest.xml" in names:
             return "apk"
         if "BundleConfig.pb" in names and "base/manifest/AndroidManifest.xml" in names:
@@ -334,6 +339,26 @@ def detect(p):
         if "META-INF/MANIFEST.MF" in names or (p.suffix.lower() == ".jar" and any(n.endswith(".class") for n in names)):
             return "jar"
         return "zip"
+    if b.startswith(b"7z\xbc\xaf\x27\x1c"):
+        return "7z"
+    if b.startswith(b"Rar!\x1a\x07"):
+        return "rar"
+    if b.startswith((b"age-encryption.org/v1", b"-----BEGIN AGE ENCRYPTED")):
+        return "age"
+    if b.startswith(b"-----BEGIN PGP MESSAGE") or p.suffix.lower() in (".gpg", ".pgp", ".asc"):
+        return "openpgp-candidate"
+    if b.startswith((b"Salted__", b"U2FsdGVkX1")):
+        return "openssl-candidate"
+    if b.startswith(b"%PDF-"):
+        return "pdf"
+    if b.startswith(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") and p.suffix.lower() in (".docx", ".xlsx", ".pptx", ".doc", ".xls", ".ppt"):
+        return "office-ole-candidate"
+    if b.startswith(b"BZh"):
+        return "bzip2"
+    if b.startswith(b"\xfd7zXZ\x00"):
+        return "xz"
+    if p.suffix.lower() == ".tar" and tarfile.is_tarfile(p):
+        return "tar"
     if b.startswith(b"dex\n"):
         return "dex"
     if b.startswith(b"\xca\xfe\xba\xbe"):
@@ -362,6 +387,13 @@ def tool(name):
     found = shutil.which(name)
     if found:
         return found
+    if name == "7z":
+        found = shutil.which("7zz") or shutil.which("7za")
+        if found:
+            return found
+        for root in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):
+            if root and (Path(root) / "7-Zip/7z.exe").is_file():
+                return str(Path(root) / "7-Zip/7z.exe")
     sdk = sdk_path()
     if sdk:
         if name == "sdkmanager":
@@ -369,7 +401,7 @@ def tool(name):
                 for suffix in ("", ".bat"):
                     if (q / (name + suffix)).is_file():
                         return str(q / (name + suffix))
-        if name in ("apksigner", "zipalign"):
+        if name in ("apksigner", "zipalign", "aapt2"):
             versions = [x for x in (sdk / "build-tools").glob("*") if x.is_dir()]
             def version_key(x):
                 return tuple(int(n) for n in re.findall(r"\d+", x.name))
@@ -666,6 +698,13 @@ def gzip_op(p, out, operation):
 
 def auto_decode(p):
     kind = detect(p)
+    extra = {"encrypted-zip": "unzip-password", "7z": "sevenzip-extract", "rar": "sevenzip-extract",
+             "age": "age-decrypt", "openpgp-candidate": "gpg-decrypt", "pdf": "pdf-unlock",
+             "office-ole-candidate": "office-unlock", "tar": "untar", "bzip2": "bunzip2", "xz": "unxz"}
+    if kind in extra:
+        return extra[kind]
+    if kind == "openssl-candidate":
+        fail("OpenSSL header does not identify cipher/KDF. Use openssl-decrypt with known settings.")
     if kind == "nxc":
         return "decode"
     if kind in ("apk", "aab", "dex", "jar", "class"):
@@ -683,6 +722,8 @@ def action(command, p, args):
     if command == "auto-decode":
         command = auto_decode(p)
         print("Selected:", command)
+    if command in EXTRA_COMMANDS:
+        return extra_action(command, p, args)
     if command in ("detect", "analyze"):
         return analyze(p)
     if command == "checksum":
@@ -789,6 +830,447 @@ def keygen():
     print(secrets.token_urlsafe(32))
 
 
+
+# ---- Extended offline formats (NXC v1 remains compatible) ----
+
+EXTRA_MENU = [
+    ("zip-aes", "Create AES-256 password ZIP"),
+    ("unzip-password", "Open AES / ZipCrypto ZIP with password"),
+    ("sevenzip", "Create encrypted 7z archive"),
+    ("sevenzip-extract", "Extract trusted 7z / RAR archive"),
+    ("gpg-encrypt", "OpenPGP symmetric encryption"),
+    ("gpg-decrypt", "OpenPGP decrypt with local key / password"),
+    ("age-encrypt", "age passphrase encryption"),
+    ("age-decrypt", "age decrypt with passphrase / identity"),
+    ("fernet-encrypt", "Fernet encrypt file with key"),
+    ("fernet-decrypt", "Fernet decrypt with key"),
+    ("fernet-keygen", "Generate Fernet key"),
+    ("openssl-decrypt", "OpenSSL AES-256-CBC PBKDF2 recovery"),
+    ("pdf-unlock", "Open password-protected PDF"),
+    ("office-unlock", "Open password-protected Office file"),
+    ("tar", "Create TAR archive"),
+    ("untar", "Extract TAR archive safely"),
+    ("bzip2", "BZIP2 compress file"),
+    ("bunzip2", "BZIP2 decompress file"),
+    ("xz", "XZ compress file"),
+    ("unxz", "XZ decompress file"),
+    ("archive-list", "List ZIP-compatible / TAR archive"),
+    ("archive-test", "Verify ZIP CRC / AES authentication"),
+    ("verify-checksum", "Verify expected SHA-256"),
+    ("apk-info", "Inspect APK package / manifest"),
+    ("aab-to-apks", "Build universal APK set with bundletool"),
+]
+EXTRA_COMMANDS = {name for name, _ in EXTRA_MENU}
+
+
+def need_module(name, distribution):
+    try:
+        return __import__(name)
+    except ImportError:
+        fail("Missing " + distribution + "; run install-python or pip install -r requirements.txt")
+
+
+def encrypted_zip(p):
+    with zipfile.ZipFile(p) as z:
+        return any(x.flag_bits & 1 for x in z.infolist())
+
+
+def open_zip(p, secret=None):
+    if secret is None:
+        return zipfile.ZipFile(p)
+    mod = need_module("pyzipper", "pyzipper")
+    z = mod.AESZipFile(str(p), "r")
+    z.setpassword(secret.encode("utf-8"))
+    return z
+
+
+def aes_zip(p, dest, secret):
+    mod = need_module("pyzipper", "pyzipper")
+    count = total = 0
+    seen = set()
+    with mod.AESZipFile(str(dest), "x", compression=mod.ZIP_DEFLATED,
+                        encryption=mod.WZ_AES, allowZip64=True) as z:
+        z.setpassword(secret.encode("utf-8"))
+        z.setencryption(mod.WZ_AES, nbits=256)
+        for x, name in entries(p):
+            safe_name(name)
+            k = name.rstrip("/").casefold()
+            if k in seen:
+                fail("Archive name collision")
+            seen.add(k)
+            count += 1
+            total += x.stat().st_size if x.is_file() else 0
+            if count > MAX_ENTRIES or total > MAX_EXPANDED:
+                fail("Archive safety limit exceeded")
+            z.write(str(x), name)
+    with open_zip(dest, secret) as z:
+        validate_zip(z, allow_encrypted=True)
+        if z.testzip():
+            fail("ZIP verification failed")
+    return dest
+
+
+def external_archive(p, dest, args, create=False):
+    # External archivers run with the current user's permissions, not in a sandbox.
+    # Only extract archives you own and trust; use a VM for unknown inputs.
+    if not sys.stdin.isatty():
+        fail("Interactive terminal required for 7-Zip password prompts")
+    seven = tool("7z")
+    if create:
+        for x, name in entries(p):
+            safe_name(name)
+        run([seven, "a", "-t7z", "-mhe=on", "-p", "--", dest, p.name], cwd=p.parent)
+        run([seven, "t", "-p", "--", dest])
+        return dest
+    if detect(p) not in ("7z", "rar"):
+        fail("7z or RAR archive required")
+    if not args.trusted and input("Only extract your own trusted archive. Type YES: ") != "YES":
+        fail("Cancelled")
+    run([seven, "t", "--", p])
+    dest.mkdir()
+    run([seven, "x", "-aos", "-o" + str(dest), "--", p])
+    # Post-check is not a sandbox; it rejects unsupported files in the returned tree.
+    total = count = 0
+    for x, name in entries(dest):
+        safe_name(name)
+        count += 1
+        total += x.stat().st_size if x.is_file() else 0
+        if total > MAX_EXPANDED or count > MAX_ENTRIES:
+            fail("Output exceeds NexCore safety limit")
+    return dest
+
+
+def gpg_file(p, dest, encrypt):
+    cmd = [tool("gpg"), "--no-options", "--no-auto-key-retrieve",
+           "--no-auto-key-locate", "--no-symkey-cache", "--output", dest]
+    cmd += ["--symmetric", "--cipher-algo", "AES256"] if encrypt else ["--decrypt"]
+    run(cmd + ["--", p])
+    return dest
+
+
+def age_file(p, dest, args, encrypt):
+    cmd = [tool("age"), "-p" if encrypt else "-d", "-o", dest]
+    if not encrypt:
+        identity = args.identity
+        if identity is None and sys.stdin.isatty():
+            identity = input("Age identity file (blank for passphrase): ").strip()
+        if identity:
+            cmd += ["-i", source(identity)]
+    run(cmd + [p])
+    return dest
+
+
+def fernet_file(p, dest, encrypt, secret):
+    from cryptography.fernet import Fernet, InvalidToken
+    if p.stat().st_size > 64 * 1024**2:
+        fail("Fernet input limited to 64 MiB")
+    try:
+        box = Fernet(secret.encode("ascii"))
+        data = box.encrypt(p.read_bytes()) if encrypt else box.decrypt(p.read_bytes())
+    except (ValueError, InvalidToken) as exc:
+        raise NexError("Invalid Fernet key or authentication failed") from exc
+    with dest.open("xb") as f:
+        f.write(data)
+    return dest
+
+
+def openssl_file(p, dest, args):
+    print("Recovery only: AES-256-CBC / PBKDF2 / SHA256. CBC does NOT authenticate plaintext.")
+    print("Use the exact parameters used by the original encryption.")
+    n = args.iterations
+    if n is None:
+        n = int(input("Known PBKDF2 iterations (e.g. 10000): "))
+    if not 1 <= n <= 10000000:
+        fail("Unsupported iteration count")
+    cmd = [tool("openssl"), "enc", "-d", "-aes-256-cbc", "-pbkdf2",
+           "-md", "sha256", "-iter", str(n), "-in", p, "-out", dest]
+    with p.open("rb") as f:
+        is_base64 = f.read(10).startswith(b"U2FsdGVkX1")
+    if args.openssl_base64 or is_base64:
+        cmd += ["-a"]
+    run(cmd)
+    print("WARNING: verify recovered data independently; CBC success does not prove authenticity.")
+    return dest
+
+
+def pdf_unlock(p, dest):
+    mod = need_module("pypdf", "pypdf")
+    with p.open("rb") as f:
+        reader = mod.PdfReader(f)
+        if not reader.is_encrypted:
+            fail("PDF is not encrypted")
+        if not reader.decrypt(password()):
+            fail("Incorrect PDF password")
+        writer = mod.PdfWriter(clone_from=reader)
+        with dest.open("xb") as out:
+            writer.write(out)
+    return dest
+
+
+def office_unlock(p, dest):
+    mod = need_module("msoffcrypto", "msoffcrypto-tool")
+    with p.open("rb") as f:
+        office = mod.OfficeFile(f)
+        if not office.is_encrypted():
+            fail("Office document is not encrypted")
+        # Standard/Agile OOXML only; do not claim all legacy algorithms work.
+        if p.suffix.lower() not in (".docx", ".xlsx", ".pptx"):
+            fail("This adapter supports password-encrypted OOXML (.docx/.xlsx/.pptx)")
+        office.load_key(password=password(), verify_password=True)
+        with dest.open("xb") as out:
+            office.decrypt(out, verify_integrity=True)
+    if not zipfile.is_zipfile(dest):
+        fail("Decryption did not produce an OOXML ZIP container")
+    return dest
+
+
+def tar_create(p, dest):
+    count = total = 0
+    seen = set()
+    with tarfile.open(dest, "x", format=tarfile.PAX_FORMAT) as t:
+        for x, name in entries(p):
+            safe_name(name)
+            key = name.rstrip("/").casefold()
+            if key in seen:
+                fail("Archive name collision")
+            seen.add(key)
+            count += 1
+            total += x.stat().st_size if x.is_file() else 0
+            if count > MAX_ENTRIES or total > MAX_EXPANDED:
+                fail("Archive safety limit exceeded")
+            info = t.gettarinfo(str(x), arcname=name)
+            if x.is_file():
+                # gettarinfo may turn hardlinks into references; archive file bytes.
+                info.type = tarfile.REGTYPE
+                info.linkname = ""
+                info.size = x.stat().st_size
+                with x.open("rb") as f:
+                    t.addfile(info, f)
+            else:
+                t.addfile(info)
+    return dest
+
+
+def tar_members(t):
+    seen = {}
+    members = []
+    total = 0
+    for m in t:
+        if not (m.isfile() or m.isdir()) or getattr(m, "sparse", None):
+            fail("TAR link, sparse or special entry refused")
+        key = "/".join(safe_name(m.name)).casefold()
+        if key in seen:
+            fail("Duplicate TAR entry")
+        seen[key] = m.isdir()
+        members.append(m)
+        total += m.size
+        if len(members) > MAX_ENTRIES or total > MAX_EXPANDED:
+            fail("TAR safety limit exceeded")
+    for key in seen:
+        for parent in PurePosixPath(key).parents:
+            if str(parent) in seen and not seen[str(parent)]:
+                fail("TAR path conflicts with file")
+    return members
+
+
+def tar_extract(p, dest):
+    dest.mkdir(mode=0o700)
+    with tarfile.open(p, "r:*") as t:
+        for m in tar_members(t):
+            target = dest.joinpath(*safe_name(m.name))
+            if m.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                stream = t.extractfile(m)
+                if stream is None:
+                    fail("Unreadable TAR member")
+                with stream, target.open("xb") as f:
+                    shutil.copyfileobj(stream, f, CHUNK)
+                if target.stat().st_size != m.size:
+                    fail("TAR member size mismatch")
+                if os.name != "nt" and m.mode & 0o111:
+                    target.chmod(0o700)
+    return dest
+
+
+def stream_codec(p, dest, name):
+    module = bz2 if name in ("bzip2", "bunzip2") else lzma
+    compress = name in ("bzip2", "xz")
+    total = 0
+    if compress:
+        src, dst = p.open("rb"), module.open(dest, "xb")
+    else:
+        src, dst = module.open(p, "rb"), dest.open("xb")
+    with src, dst:
+        for data in iter(lambda: src.read(CHUNK), b""):
+            total += len(data)
+            if not compress and total > MAX_EXPANDED:
+                fail("Expansion limit exceeded")
+            dst.write(data)
+    return dest
+
+
+def extra_available(kind, p):
+    actions = []
+    if p.is_file():
+        actions += ["zip-aes", "sevenzip", "gpg-encrypt", "age-encrypt",
+                    "fernet-encrypt", "fernet-decrypt", "verify-checksum", "bzip2", "xz"]
+    else:
+        actions += ["zip-aes", "sevenzip", "tar"]
+    actions += {
+        "zip": ["archive-list", "archive-test"], "encrypted-zip": ["unzip-password", "archive-list", "archive-test"],
+        "7z": ["sevenzip-extract"], "rar": ["sevenzip-extract"], "age": ["age-decrypt"],
+        "openpgp-candidate": ["gpg-decrypt"], "openssl-candidate": ["openssl-decrypt"],
+        "pdf": ["pdf-unlock"], "office-ole-candidate": ["office-unlock"], "tar": ["untar", "archive-list"],
+        "bzip2": ["bunzip2"], "xz": ["unxz"], "apk": ["apk-info"], "aab": ["aab-to-apks"],
+    }.get(kind, [])
+    return actions
+
+
+def extra_action(command, p, args):
+    kind = detect(p)
+    if command == "verify-checksum":
+        expected = (args.expected or input("Expected SHA-256: ")).strip().lower()
+        if not p.is_file() or not re.fullmatch("[0-9a-f]{64}", expected):
+            fail("Regular file and 64 hexadecimal SHA-256 digits required")
+        if not secrets.compare_digest(digest(p), expected):
+            fail("SHA-256 mismatch")
+        print("[OK] SHA-256 match")
+        return
+    if command in ("archive-list", "archive-test"):
+        if kind == "tar" and command == "archive-list":
+            with tarfile.open(p, "r:*") as t:
+                for item in tar_members(t):
+                    print(item.size, repr(item.name))
+            return
+        if not zipfile.is_zipfile(p):
+            fail("ZIP-compatible archive required")
+        secret = password() if kind == "encrypted-zip" and command == "archive-test" else None
+        with open_zip(p, secret) as z:
+            infos = validate_zip(z, allow_encrypted=True)
+            if command == "archive-list":
+                for item in infos:
+                    print(item.file_size, repr(item.filename))
+            else:
+                bad = z.testzip()
+                if bad:
+                    fail("Archive verification failed")
+                print("[OK] ZIP CRC / password authentication check completed")
+        return
+    if command == "apk-info":
+        if kind != "apk":
+            fail("APK required")
+        return run([tool("aapt2"), "dump", "badging", p])
+    if not p.is_file() and command not in ("zip-aes", "sevenzip", "tar"):
+        fail("Regular file required")
+    out = new_output(p.stem + "-" + command, p)
+    try:
+        dest = out / (p.name + ".out")
+        if command == "zip-aes":
+            dest = aes_zip(p, out / (p.name + ".zip"), password(True))
+        elif command == "unzip-password":
+            dest = zip_extract(p, out / "extracted", password())
+        elif command == "sevenzip":
+            dest = external_archive(p, out / (p.name + ".7z"), args, True)
+        elif command == "sevenzip-extract":
+            dest = external_archive(p, out / "extracted", args)
+        elif command in ("gpg-encrypt", "gpg-decrypt"):
+            dest = gpg_file(p, out / (p.name + ".gpg" if command.endswith("encrypt") else p.name + ".out"), command.endswith("encrypt"))
+        elif command in ("age-encrypt", "age-decrypt"):
+            dest = age_file(p, out / (p.name + ".age" if command.endswith("encrypt") else p.name + ".out"), args, command.endswith("encrypt"))
+        elif command in ("fernet-encrypt", "fernet-decrypt"):
+            dest = fernet_file(p, out / (p.name + ".fernet" if command.endswith("encrypt") else p.name + ".out"), command.endswith("encrypt"), password())
+        elif command == "openssl-decrypt":
+            dest = openssl_file(p, dest, args)
+        elif command == "pdf-unlock":
+            dest = pdf_unlock(p, out / (p.stem + "-unlocked.pdf"))
+        elif command == "office-unlock":
+            dest = office_unlock(p, out / (p.stem + "-unlocked" + p.suffix))
+        elif command == "tar":
+            dest = tar_create(p, out / (p.name + ".tar"))
+        elif command == "untar":
+            dest = tar_extract(p, out / "extracted")
+        elif command in ("bzip2", "bunzip2", "xz", "unxz"):
+            suffix = {"bzip2": ".bz2", "xz": ".xz"}.get(command, ".out")
+            dest = stream_codec(p, out / (p.name + suffix), command)
+        elif command == "aab-to-apks":
+            if kind != "aab":
+                fail("AAB required")
+            jar = source(args.bundletool or input("Local bundletool JAR path: "))
+            if jar.suffix.lower() != ".jar":
+                fail("bundletool JAR required")
+            if not args.trusted and input("Only run official trusted bundletool JAR. Type YES: ") != "YES":
+                fail("Cancelled")
+            # bundletool defaults to debug signing when no key is supplied.
+            dest = out / (p.stem + "-debug.apks")
+            run([tool("java"), "-jar", jar, "build-apks", "--bundle=" + str(p),
+                 "--output=" + str(dest), "--mode=universal"])
+            extracted = zip_extract(dest, out / "apk-set")
+            apk = extracted / "universal.apk"
+            if not apk.is_file():
+                fail("No universal APK in bundletool output")
+            run([tool("apksigner"), "verify", "--verbose", apk])
+            print("Testing APK set. Not a production release signing flow.")
+        else:
+            fail("Unknown extended action")
+    except BaseException:
+        shutil.rmtree(out, ignore_errors=True)
+        raise
+    print("[OK]", dest)
+    return dest
+
+
+def extra_tests():
+    class ExtendedTests(unittest.TestCase):
+        def setUp(self):
+            self.t = tempfile.TemporaryDirectory()
+            self.addCleanup(self.t.cleanup)
+            self.root = Path(self.t.name)
+            self.p = self.root / "original.py"
+            self.p.write_bytes(b"print('hello')\n" + bytes(range(256)))
+
+        def test_aes_zip(self):
+            key = "test-password-only-1234"
+            z = aes_zip(self.p, self.root / "encrypted.zip", key)
+            self.assertEqual(detect(z), "encrypted-zip")
+            recovered = zip_extract(z, self.root / "restored", key) / self.p.name
+            self.assertEqual(recovered.read_bytes(), self.p.read_bytes())
+            with self.assertRaises((RuntimeError, ValueError)):
+                zip_extract(z, self.root / "bad", "wrong")
+
+        def test_fernet(self):
+            from cryptography.fernet import Fernet
+            key = Fernet.generate_key().decode()
+            cipher = fernet_file(self.p, self.root / "enc", True, key)
+            result = fernet_file(cipher, self.root / "dec", False, key)
+            self.assertEqual(result.read_bytes(), self.p.read_bytes())
+            with self.assertRaises(NexError):
+                fernet_file(cipher, self.root / "bad", False, Fernet.generate_key().decode())
+
+        def test_tar(self):
+            z = tar_create(self.p, self.root / "archive.tar")
+            self.assertEqual(detect(z), "tar")
+            result = tar_extract(z, self.root / "restored") / self.p.name
+            self.assertEqual(result.read_bytes(), self.p.read_bytes())
+            with tarfile.open(self.root / "bad.tar", "w") as t:
+                info = tarfile.TarInfo("../escape")
+                info.size = 1
+                t.addfile(info, io.BytesIO(b"x"))
+            with self.assertRaises(NexError):
+                tar_extract(self.root / "bad.tar", self.root / "bad")
+            self.assertFalse((self.root / "escape").exists())
+
+        def test_codecs(self):
+            for enc, dec, suffix in (("bzip2", "bunzip2", ".bz2"), ("xz", "unxz", ".xz")):
+                z = stream_codec(self.p, self.root / ("data" + suffix), enc)
+                result = stream_codec(z, self.root / ("out" + suffix), dec)
+                self.assertEqual(result.read_bytes(), self.p.read_bytes())
+
+    return unittest.TextTestRunner(verbosity=2).run(
+        unittest.defaultTestLoader.loadTestsFromTestCase(ExtendedTests)).wasSuccessful()
+
+
 MENU = [
     ("detect", "Universal Auto Detect"), ("encode", "Universal Encode: file/folder"),
     ("auto-decode", "Universal Auto Decode"), ("build", "Universal APK Build"),
@@ -808,6 +1290,7 @@ MENU = [
     ("compare", "Compare file/folder"), ("doctor", "Dependency diagnostics"),
     ("install-python", "Install Python dependencies"), ("self-test", "Core self-test"),
     ("history", "Output folders / build logs")]
+MENU += EXTRA_MENU
 COMMANDS = [x[0] for x in MENU] + ["analyze"]
 
 
@@ -816,8 +1299,12 @@ def special(command):
         doctor()
     elif command == "keygen":
         keygen()
+    elif command == "fernet-keygen":
+        from cryptography.fernet import Fernet
+        print("Save this key offline; never share or commit it:")
+        print(Fernet.generate_key().decode("ascii"))
     elif command == "self-test":
-        if not self_test():
+        if not self_test() or not extra_tests():
             fail("Self-test failed")
     elif command == "history":
         if OUTPUT.is_dir():
@@ -900,6 +1387,7 @@ def menu(args):
                     available += ["pyc"]
                 if kind == "gzip":
                     available += ["gunzip"]
+                available += extra_available(kind, p)
                 print("Available:", ", ".join(available))
                 cmd = input("Action (blank = back): ").strip()
                 if not cmd:
@@ -992,6 +1480,11 @@ def main():
     parser.add_argument("--engine", choices=["uncompyle6", "decompyle3"])
     parser.add_argument("--operation", help="Batch operation")
     parser.add_argument("--other", help="Comparison path")
+    parser.add_argument("--identity", help="Local age private identity file path")
+    parser.add_argument("--iterations", type=int, help="Known OpenSSL PBKDF2 iteration count")
+    parser.add_argument("--openssl-base64", action="store_true", help="OpenSSL base64-wrapped ciphertext")
+    parser.add_argument("--expected", help="Expected SHA-256 hex digest")
+    parser.add_argument("--bundletool", help="Local bundletool JAR path")
     args = parser.parse_args()
     try:
         if args.command is None:
@@ -999,7 +1492,7 @@ def main():
         else:
             dispatch(args.command, args.paths, args)
         return 0
-    except (NexError, OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as e:
+    except (NexError, OSError, ValueError, RuntimeError, zipfile.BadZipFile, tarfile.TarError, subprocess.CalledProcessError) as e:
         print("[ERROR]", e, file=sys.stderr)
         return 1
     except (KeyboardInterrupt, EOFError):
