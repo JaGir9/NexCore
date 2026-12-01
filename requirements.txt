@@ -1,2 +1,5 @@
 cryptography>=44,<47
 argon2-cffi>=23.1,<26
+pyzipper>=0.3.6,<0.4
+pypdf>=5,<7
+msoffcrypto-tool>=5,<6
