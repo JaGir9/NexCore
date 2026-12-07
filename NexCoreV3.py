@@ -3,6 +3,10 @@ Only use on projects you own or are authorized to modify.
 """
 from __future__ import annotations
 import argparse
+import ast
+import urllib.parse
+import zipfile
+import xml.etree.ElementTree as ET
 import base64
 import bz2
 import gzip
@@ -21,16 +25,18 @@ import zlib
 from pathlib import Path
 import NexCore as core
 
-VERSION = "3.0.0"
-LIMIT = 8 * 1024 * 1024
-MAX_DEPTH = 12
-MAX_SCAN = 20000
+VERSION = "3.1.0"
+LIMIT = 32 * 1024 * 1024
+MAX_DEPTH = 24
+MAX_SCAN = 50000
+TOTAL_DECODED = 256 * 1024 * 1024
 SCHEMA = 1
 # Only automatically transform standalone, explicitly named encoded assets.
 # Content heuristics alone cannot distinguish an ordinary string from Base64.
 SUFFIXES = {".b64": "base64", ".base64": "base64", ".b32": "base32",
             ".hex": "hex", ".gz": "gzip", ".bz2": "bzip2", ".xz": "xz",
-            ".zlib": "zlib", ".b85": "base85", ".a85": "ascii85"}
+            ".zlib": "zlib", ".b85": "base85", ".a85": "ascii85",
+            ".b64url": "base64url", ".urlenc": "url", ".lzma": "lzma", ".hexupper": "hex-upper"}
 KEY_SUFFIXES = {".jks", ".keystore", ".p12", ".pfx"}
 TEXT_SUFFIXES = {".java", ".kt", ".py", ".js", ".ts", ".html", ".css", ".xml", ".json", ".txt", ".smali", ".dart", ".c", ".cpp", ".cs"}
 
@@ -61,9 +67,13 @@ def bounded(reader):
 def decode_layer(data, kind):
     if kind == "base64":
         result = base64.b64decode(b"".join(data.split()), validate=True)
+    elif kind == "base64url":
+        result = base64.b64decode(data, altchars=b"-_", validate=True)
+    elif kind == "url":
+        result = urllib.parse.unquote_to_bytes(data.decode("ascii"))
     elif kind == "base32":
         result = base64.b32decode(b"".join(data.split()), casefold=False)
-    elif kind == "hex":
+    elif kind in ("hex", "hex-upper"):
         result = bytes.fromhex(data.decode("ascii"))
     elif kind == "base85":
         result = base64.b85decode(data)
@@ -73,7 +83,7 @@ def decode_layer(data, kind):
         return bounded(gzip.GzipFile(fileobj=io.BytesIO(data)))
     elif kind == "bzip2":
         return bounded(bz2.BZ2File(io.BytesIO(data)))
-    elif kind == "xz":
+    elif kind in ("xz", "lzma"):
         return bounded(lzma.LZMAFile(io.BytesIO(data)))
     elif kind == "zlib":
         obj = zlib.decompressobj()
@@ -88,7 +98,9 @@ def decode_layer(data, kind):
 
 def encode_layer(data, kind):
     fn = {"base64": base64.b64encode, "base32": base64.b32encode,
-          "hex": lambda b: b.hex().encode("ascii"), "base85": base64.b85encode,
+          "hex": lambda b: b.hex().encode("ascii"), "hex-upper": lambda b: b.hex().upper().encode("ascii"),
+          "base64url": base64.urlsafe_b64encode, "url": lambda b: urllib.parse.quote_from_bytes(b, safe="").encode("ascii"),
+          "lzma": lambda b: lzma.compress(b, format=lzma.FORMAT_ALONE), "base85": base64.b85encode,
           "ascii85": base64.a85encode, "gzip": lambda b: gzip.compress(b, mtime=0),
           "bzip2": bz2.compress, "xz": lzma.compress, "zlib": zlib.compress}.get(kind)
     if fn is None:
@@ -116,7 +128,7 @@ def peel(data, filename):
         if new == data:
             stop("Codec made no progress")
         # Refuse transformations whose original textual envelope cannot be reproduced.
-        if kind in ("base64", "base32", "hex", "base85", "ascii85") and encode_layer(new, kind) != data:
+        if kind in ("base64", "base32", "hex", "hex-upper", "base85", "ascii85", "base64url", "url") and encode_layer(new, kind) != data:
             stop("Noncanonical textual encoding: preserve original; manual review")
         layers.append(kind)
         if ext in SUFFIXES:
@@ -143,33 +155,192 @@ def files(root):
                 stop("Workspace file limit exceeded")
             yield p
 
+def text_format(data):
+    """Positive structural evidence, not just printable text."""
+    if len(data) > LIMIT or b"\x00" in data:
+        return None
+    try:
+        text = data.decode("utf-8")
+    except UnicodeError:
+        return None
+    t = text.strip()
+    if not t:
+        return None
+    if t.startswith(("{", "[")):
+        try:
+            if isinstance(json.loads(t), (dict, list)):
+                return ".json"
+        except (ValueError, RecursionError):
+            pass
+    if t.startswith("<") and "<!DOCTYPE" not in t.upper() and "<!ENTITY" not in t.upper():
+        try:
+            ET.fromstring(t)
+            return ".xml"
+        except (ET.ParseError, RecursionError):
+            if re.match(r"(?is)<!doctype html|<html\b", t):
+                return ".html"
+    if re.search(r"(?m)^\s*(?:package\s+[\w.]+\s*;|(?:public\s+)?class\s+\w+\s*\{)", t):
+        return ".java"
+    if re.search(r"(?m)^\s*(?:def\s+\w+\s*\(|from\s+[\w.]+\s+import\s+|import\s+\w+)", t):
+        try:
+            ast.parse(t)
+            return ".py"
+        except (SyntaxError, ValueError, RecursionError):
+            pass
+    if re.search(r"(?m)^\s*(?:function\s+\w+\s*\(|(?:const|let|var)\s+\w+\s*=|export\s+(?:const|function|class)\s+)", t):
+        return ".js"
+    return None
+
+def probable_binary(data):
+    for prefix, label in [(b"dex\n", "DEX"), (b"\xca\xfe\xba\xbe", "JVM_CLASS"),
+                          (b"\x7fELF", "ELF_NATIVE"), (b"MZ", "PE_CANDIDATE"),
+                          (b"\x00asm", "WASM"), (b"PK\x03\x04", "ZIP_CONTAINER")]:
+        if data.startswith(prefix):
+            return label
+    return None
+
+def deep_peel(data, filename):
+    """Use content evidence for opaque assets only. Never guess encryption keys.
+    Ambiguous textual encodings are left untouched unless a recognized
+    terminal format is reached. The user must edit the separate decoded copy
+    before any original bytes are replaced in the staging tree.
+    """
+    explicit = Path(filename).suffix.lower() in SUFFIXES
+    if explicit:
+        raw, layers, name = peel(data, filename)
+        if Path(name).suffix.lower() in TEXT_SUFFIXES:
+            raw.decode("utf-8")
+            return raw, layers, Path(name).suffix.lower()
+        ext = text_format(raw)
+        if ext:
+            return raw, layers, ext
+        # An explicit outer layer may conceal additional, unnamed layers.
+        tail = deep_peel(raw, "opaque.bin")
+        if tail:
+            if len(layers) + len(tail[1]) > MAX_DEPTH:
+                stop("Layer limit exceeded")
+            return tail[0], layers + tail[1], tail[2]
+        return None
+    if Path(filename).suffix.lower() not in ("", ".bin", ".dat", ".blob", ".enc", ".raw", ".payload"):
+        return None
+    solutions = []
+    budget = [64, 0]
+    def visit(raw, layers, seen):
+        budget[0] -= 1
+        budget[1] += len(raw)
+        if budget[0] < 0 or budget[1] > TOTAL_DECODED:
+            stop("Content detection budget exceeded")
+        ext = text_format(raw)
+        if ext:
+            if layers:
+                solutions.append((raw, layers, ext))
+            return
+        if len(layers) >= MAX_DEPTH:
+            return
+        kind = magic(raw)
+        candidates = [kind] if kind else []
+        if not kind and len(raw) >= 2 and raw[0] == 0x78 and (raw[0]*256 + raw[1]) % 31 == 0:
+            candidates.append("zlib")
+        if not kind and 8 <= len(raw) <= LIMIT:
+            if len(raw) % 2 == 0 and re.fullmatch(rb"[0-9a-f]+", raw):
+                candidates.append("hex")
+            elif len(raw) % 2 == 0 and re.fullmatch(rb"[0-9A-F]+", raw):
+                candidates.append("hex-upper")
+            if len(raw) % 4 == 0 and re.fullmatch(rb"[A-Za-z0-9+/]+={0,2}", raw):
+                candidates.append("base64")
+            if len(raw) % 4 == 0 and re.fullmatch(rb"[A-Za-z0-9_-]+={0,2}", raw) and (b"-" in raw or b"_" in raw):
+                candidates.append("base64url")
+            if len(raw) % 8 == 0 and re.fullmatch(rb"[A-Z2-7]+={0,6}", raw):
+                candidates.append("base32")
+        for codec in candidates:
+            try:
+                decoded = decode_layer(raw, codec)
+                if codec not in ("gzip", "bzip2", "xz", "zlib", "lzma") and encode_layer(decoded, codec) != raw:
+                    continue
+            except (ValueError, OSError, EOFError, lzma.LZMAError, zlib.error, core.NexError):
+                continue
+            fingerprint = sha(decoded)
+            if fingerprint in seen:
+                continue
+            visit(decoded, layers + [codec], seen | {fingerprint})
+    visit(data, [], {sha(data)})
+    if len(solutions) > 1:
+        stop("Ambiguous codec chain; original preserved")
+    return solutions[0] if solutions else None
+
+def sensitive_path(p):
+    n = p.name.lower()
+    return p.suffix.lower() in KEY_SUFFIXES or n.startswith(".env") or n in (
+        "key.properties", "keystore.properties", "gradle.properties", "local.properties") or p.suffix.lower() in (".pem", ".key")
+
 def scan(root, edit):
     records, warnings = [], []
+    total = 0
     for p in files(root):
         rel = p.relative_to(root).as_posix()
-        if p.suffix.lower() not in SUFFIXES:
+        if sensitive_path(p):
+            continue
+        if p.suffix.lower() not in SUFFIXES and p.suffix.lower() not in ("", ".bin", ".dat", ".blob", ".enc", ".raw", ".payload"):
             continue
         if p.stat().st_size > LIMIT:
-            warnings.append(rel + ": exceeds codec limit")
+            warnings.append(rel + ": exceeds codec limit; original retained")
             continue
         try:
             raw = p.read_bytes()
-            data, layers, name = peel(raw, p.name)
-            if not layers:
+            result = deep_peel(raw, p.name)
+            if not result:
+                if p.suffix.lower() in SUFFIXES:
+                    warnings.append(rel + ": no unambiguous editable text; original retained")
                 continue
-            # Only expose recognized text source as editable; binary stays untouched.
-            if Path(name).suffix.lower() not in TEXT_SUFFIXES:
-                warnings.append(rel + ": decoded format not recognized as editable text")
+            data, layers, ext = result
+            if total + len(data) > TOTAL_DECODED:
+                warnings.append(rel + ": workspace decoded budget exceeded")
                 continue
-            data.decode("utf-8")
-            target = within(edit, rel + ".decoded" + Path(name).suffix)
+            target = within(edit, rel + ".decoded" + ext)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
+            total += len(data)
             records.append({"original": rel, "editable": target.relative_to(edit).as_posix(),
-                            "layers": layers, "original_sha256": sha(raw), "decoded_sha256": sha(data)})
-        except (ValueError, OSError, EOFError, lzma.LZMAError, zlib.error, core.NexError) as exc:
-            warnings.append(rel + ": " + type(exc).__name__)
+                            "layers": layers, "original_sha256": sha(raw), "decoded_sha256": sha(data),
+                            "terminal_format": ext, "detection": "explicit" if p.suffix.lower() in SUFFIXES else "content-validated"})
+        except (ValueError, OSError, EOFError, lzma.LZMAError, zlib.error, core.NexError, RecursionError) as exc:
+            warnings.append(rel + ": " + type(exc).__name__ + "; original retained")
     return records, warnings
+
+def inventory(root):
+    result = {}
+    for p in files(root):
+        rel = p.relative_to(root).as_posix()
+        with p.open("rb") as f:
+            head = f.read(32)
+        role = "source-or-resource" if p.suffix.lower() in TEXT_SUFFIXES else "preserve"
+        fmt = probable_binary(head) or p.suffix.lower() or "unknown"
+        if sensitive_path(p):
+            role = "local-signing-or-config"
+        elif probable_binary(head):
+            role = "compiled-or-container"
+        result[rel] = {"sha256": core.digest(p), "bytes": p.stat().st_size, "format": fmt, "role": role}
+    return result
+
+def inventory_delta(before, after):
+    return {"added": sorted(after.keys() - before.keys()),
+            "removed": sorted(before.keys() - after.keys()),
+            "modified": sorted(k for k in before.keys() & after.keys() if before[k]["sha256"] != after[k]["sha256"])}
+
+def package_id(p):
+    proc = subprocess.run([core.tool("aapt2"), "dump", "badging", str(p)], capture_output=True, text=True, check=True)
+    m = re.search(r"(?m)^package:\s+name='([^']+)'", proc.stdout)
+    if not m:
+        stop("APK package identity unavailable")
+    return m.group(1)
+
+def project_report(ws, project, mapping):
+    report = ws / "REPORTS"
+    snapshot = mapping.get("project_inventory", {})
+    lines = ["NEXCORE 3.1 / PROJECT INVENTORY", "No credentials or file contents are logged."]
+    for path, meta in sorted(snapshot.items()):
+        lines.append(meta["role"] + " | " + meta["format"] + " | " + str(meta["bytes"]) + " | " + meta["sha256"] + " | " + path)
+    (report / "FILE_INVENTORY.txt").write_text("\n".join(lines), encoding="utf-8")
 
 def archive_root(p, dest, args):
     for _ in range(5):
@@ -216,7 +387,12 @@ def recover(p, args):
         q = archive_root(backup, Path(td) / "unpacked", args)
         kind = core.detect(q)
         certs, warnings = [], []
+        package = None
         if kind == "apk":
+            try:
+                package = package_id(q)
+            except (OSError, core.NexError, subprocess.CalledProcessError):
+                warnings.append("Original package identity could not be verified")
             # APK is authoritative; JADX output is analysis-only.
             core.run([core.tool("apktool"), "d", "-o", project, q], log=reports / "apktool.log")
             try:
@@ -239,6 +415,7 @@ def recover(p, args):
             if len(references) == 1:
                 try:
                     certs = signer_fingerprints(references[0])
+                    package = package_id(references[0])
                 except (OSError, core.NexError, subprocess.CalledProcessError):
                     warnings.append("Reference APK signer unavailable")
             kind = core.detect(project)
@@ -251,7 +428,8 @@ def recover(p, args):
     analysis_hashes = {x.relative_to(ws / "ANALYSIS_ONLY").as_posix(): core.digest(x) for x in files(ws / "ANALYSIS_ONLY")} if (ws / "ANALYSIS_ONLY").is_dir() else {}
     warnings += warn
     mapping = {"schema": SCHEMA, "kind": kind, "original_certificates": certs,
-               "files": rec, "warnings": warnings, "analysis_hashes": analysis_hashes}
+               "files": rec, "warnings": warnings, "analysis_hashes": analysis_hashes,
+               "project_inventory": inventory(project), "original_package": package, "engine_version": VERSION}
     (ws / "RECOVERY_MAP.json").write_text(json.dumps(mapping, indent=2), encoding="utf-8")
     lines = ["NEXCORE 3 RECOVERY / RIWAYAT PEMULIHAN", "Project type: " + kind,
              "Edit PROJECT/ for buildable files; DECODED/ for mapped codec assets.",
@@ -264,11 +442,13 @@ def recover(p, args):
                   "SHA256: " + x["original_sha256"], ""]
     lines += ["WARNINGS / PERINGATAN"] + warnings
     (reports / "RECOVERY_HISTORY.txt").write_text("\n".join(lines), encoding="utf-8")
+    project_report(ws, project, mapping)
     print("WORKSPACE:", ws)
     print("Edit PROJECT or DECODED, then run stage 02. / Edit lalu jalankan tahap 02.")
     return ws
 
 def apply_changes(ws, stage, mapping):
+    changed = {}
     for item in mapping["files"]:
         target = within(stage, item["original"])
         edited = within(ws / "DECODED", item["editable"])
@@ -288,6 +468,8 @@ def apply_changes(ws, stage, mapping):
         if check != data:
             stop("Round-trip check failed")
         target.write_bytes(encoded)
+        changed[item["original"]] = sha(encoded)
+    return changed
 
 def key_candidates(root):
     return [p for p in files(root) if p.suffix.lower() in KEY_SUFFIXES]
@@ -327,11 +509,21 @@ def build(ws, args):
             stop("ANALYSIS_ONLY changed: edit buildable PROJECT or mapped DECODED files instead")
     out = core.new_output(ws.name + "-build", ws)
     mode = args.signing or input("Signing / TTD [original/test/custom/unsigned/dual/debug]: ").strip().lower()
+    baseline = getattr(args, "baseline", False)
+    before = mapping.get("project_inventory")
+    current = inventory(ws / "PROJECT")
+    delta = inventory_delta(before, current) if before is not None else None
+    if baseline and (delta is None or any(delta.values())):
+        stop("Baseline requires unmodified V3.1 PROJECT")
+    if baseline and any(core.digest(within(ws / "DECODED", item["editable"])) != item["decoded_sha256"] for item in mapping["files"]):
+        stop("Baseline requires unmodified DECODED files")
+    if delta is not None:
+        (out / "CHANGE_REPORT.json").write_text(json.dumps(delta, indent=2), encoding="utf-8")
     if mode not in ("original", "test", "custom", "unsigned", "dual", "debug"):
         stop("Invalid signing mode")
     with tempfile.TemporaryDirectory(prefix="nexcore-stage-") as td:
         stage = core.copy_project(ws / "PROJECT", Path(td) / "project")
-        apply_changes(ws, stage, mapping)
+        mapped_changes = apply_changes(ws, stage, mapping)
         kind = core.detect(stage)
         if kind == "apktool-project":
             raw = Path(td) / "rebuilt.apk"
@@ -358,6 +550,22 @@ def build(ws, args):
             raw = candidates[0]
         else:
             stop("Unsupported project type: " + kind)
+        observed_package = package_id(raw)
+        if mapping.get("original_package") and observed_package != mapping["original_package"]:
+            stop("Package identity changed; review before building")
+        if kind == "apktool-project":
+            with zipfile.ZipFile(raw) as z:
+                for rel, expected_hash in mapped_changes.items():
+                    if rel.startswith("assets/"):
+                        try:
+                            with z.open(rel) as stream:
+                                h = hashlib.sha256()
+                                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                                    h.update(chunk)
+                        except KeyError:
+                            stop("Modified asset missing in rebuilt APK: " + rel)
+                        if h.hexdigest() != expected_hash:
+                            stop("Modified asset mismatch in rebuilt APK: " + rel)
         try:
             actual = signer_fingerprints(raw)
         except subprocess.CalledProcessError:
@@ -375,7 +583,7 @@ def build(ws, args):
             aligned = Path(td) / "aligned.apk"
             align(raw, aligned)
             if mode in ("unsigned", "dual"):
-                shutil.copy2(aligned, out / "Release_Unsigned.apk")
+                unsigned_ready = aligned
             if mode != "unsigned":
                 if mode == "debug":
                     stop("APK recovery has no Gradle debug variant; use test or dual")
@@ -399,13 +607,17 @@ def build(ws, args):
                 if mode == "original" and signer_fingerprints(dest) != expected:
                     stop("Certificate mismatch: signed output not published")
                 shutil.copy2(dest, out / ("Original_Signed.apk" if mode == "original" else "Test_Signed.apk" if mode in ("test", "dual") else "Custom_Signed.apk"))
+            if mode in ("unsigned", "dual"):
+                shutil.copy2(unsigned_ready, out / "Release_Unsigned.apk")
     apks = sorted(out.glob("*.apk"))
     (out / "SHA256.txt").write_text("".join(core.digest(p) + "  " + p.name + "\n" for p in apks), encoding="utf-8")
-    (out / "BUILD_REPORT.txt").write_text("Build complete / Build selesai\nSigning: " + mode + "\nOriginal certificate comparison: " + ("available" if expected else "not available") +
+    (out / "BUILD_REPORT.txt").write_text("Build complete / Build selesai\nPackage: " + observed_package + "\nBaseline: " + str(baseline) + "\nMapped changed assets: " + str(len(mapped_changes)) + "\nSigning: " + mode + "\nOriginal certificate comparison: " + ("available" if expected else "not available") +
         "\nSigned output verified cryptographically where applicable; runtime not tested.\nUnsigned APK is not installable.\n", encoding="utf-8")
     if mode == "original" and not expected:
         print("WARNING: project signing used; original certificate not independently matched.")
     print("OUTPUT:", out)
+    if baseline:
+        (ws / "REPORTS" / "BASELINE_RESULT.txt").write_text("Build passed (static checks only)\nOutput: " + str(out) + "\n", encoding="utf-8")
     return out
 
 def tests():
@@ -436,6 +648,22 @@ def tests():
                 (edit / rec[0]["editable"]).write_bytes(b'{"x":1}')
                 apply_changes(root, project, {"files": rec})
                 self.assertEqual(base64.b64decode(p.read_bytes()), b'{"x":1}')
+        def test_opaque_layers(self):
+            data = b'{"hello": "world"}'
+            layers = ["base64", "gzip", "hex"]
+            result = deep_peel(restore(data, layers), "data.bin")
+            self.assertEqual(result, (data, layers, ".json"))
+        def test_ordinary_text_is_not_decoded(self):
+            self.assertIsNone(deep_peel(b"abcdef0123456789", "data.dat"))
+            self.assertIsNone(deep_peel(b'{"value":123}', "config.dat"))
+        def test_inventory_delta(self):
+            with tempfile.TemporaryDirectory() as td:
+                p = Path(td)
+                (p / "a.txt").write_text("one")
+                first = inventory(p)
+                (p / "a.txt").write_text("two")
+                (p / "b.txt").write_text("new")
+                self.assertEqual(inventory_delta(first, inventory(p)), {"added": ["b.txt"], "removed": [], "modified": ["a.txt"]})
         def test_traversal(self):
             with tempfile.TemporaryDirectory() as td:
                 with self.assertRaises(core.NexError):
@@ -444,7 +672,7 @@ def tests():
 
 def main():
     parser = argparse.ArgumentParser(description="NexCore 3 reversible workspace")
-    parser.add_argument("command", nargs="?", choices=["recover", "rebuild", "doctor", "self-test", "legacy"])
+    parser.add_argument("command", nargs="?", choices=["recover", "rebuild", "baseline", "doctor", "self-test", "legacy"])
     parser.add_argument("path", nargs="?")
     parser.add_argument("--trusted", action="store_true")
     parser.add_argument("--signing", choices=["original", "debug", "test", "custom", "unsigned", "dual"])
@@ -461,23 +689,34 @@ def main():
             return subprocess.call([os.sys.executable, str(Path(__file__).with_name("NexCore.py"))])
         if args.command:
             p = core.source(args.path or input("Input path / Lokasi file: "))
+            if args.command == "baseline":
+                args.baseline = True
+                args.signing = args.signing or "unsigned"
             (recover if args.command == "recover" else build)(p, args)
             return 0
         while True:
-            print("\nNEXCORE 3.0 | UNIVERSAL REVERSIBLE ENGINE")
+            print("\nNEXCORE " + VERSION + " | UNIVERSAL REVERSIBLE ENGINE")
             print("01. Full Auto Recovery / Bongkar")
             print("02. Full Auto Rebuild / Build ulang")
             print("03. Doctor / Cek alat")
             print("04. Self-test / Uji codec")
             print("05. Advanced tools / 60 fitur lama")
+            print("06. Baseline rebuild / Uji sebelum edit")
             print("00. Exit / Keluar")
             choice = input("Select / Pilih: ").strip()
             try:
                 if choice == "00":
                     return 0
-                if choice in ("01", "02"):
+                if choice in ("01", "02", "06"):
                     p = core.source(input("Input path / Lokasi file: "))
-                    (recover if choice == "01" else build)(p, args)
+                    args.baseline = choice == "06"
+                    if args.baseline:
+                        args.signing = "unsigned"
+                    try:
+                        (recover if choice == "01" else build)(p, args)
+                    finally:
+                        args.signing = None
+                        args.baseline = False
                 elif choice == "03":
                     core.doctor()
                 elif choice == "04":
