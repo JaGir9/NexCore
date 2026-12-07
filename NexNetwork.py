@@ -185,7 +185,7 @@ def apk_snapshot(apk):
     """Actual compiled manifest permission evidence. No device/network interaction."""
     cmd = [core.tool("aapt2"), "dump", "permissions", str(apk)]
     proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=True)
-    perms = sorted(set(re.findall(r"(?:uses-permission|permission):\s+name='([^']+)'", proc.stdout)))
+    perms = sorted(set(re.findall(r"(?:uses-permission(?:-sdk-\d+)?):\s+name='([^']+)'", proc.stdout)))
     # aapt2 versions may use uses-permission: android.permission.X without name=.
     perms = sorted(set(perms) | set(re.findall(r"(?m)^\s*uses-permission:\s+(android\.permission\.[A-Z0-9_]+)", proc.stdout)))
     with zipfile.ZipFile(apk) as z:
@@ -193,6 +193,35 @@ def apk_snapshot(apk):
         abis = sorted({x.split("/")[1] for x in names if x.startswith("lib/") and x.endswith(".so") and len(x.split("/")) > 2})
     return {"permissions": perms, "internet": "android.permission.INTERNET" in perms,
             "abis": abis, "dex_count": sum(bool(re.fullmatch(r"classes\d*\.dex", n)) for n in names)}
+
+def verify_assets(apk, stage, snapshot):
+    """For Apktool projects, ensure each detected network asset's staged bytes
+    match the packaged entry; decoded records refer to the encoded originals.
+    This does not validate dynamic requests or compiled Java/Smali behavior.
+    """
+    paths = {rel.split("::", 1)[-1] for rel in snapshot["files"]}
+    paths = sorted(rel for rel in paths if rel.startswith("assets/"))
+    mismatch, checked = [], []
+    with zipfile.ZipFile(apk) as z:
+        for rel in paths:
+            parts = core.safe_name(rel)
+            p = stage.joinpath(*parts)
+            if not p.is_file() or p.is_symlink() or stage.resolve() not in p.resolve().parents:
+                mismatch.append(rel)
+                continue
+            try:
+                with z.open(rel) as f:
+                    h = hashlib.sha256()
+                    for chunk in iter(lambda: f.read(1024*1024), b""):
+                        h.update(chunk)
+            except KeyError:
+                mismatch.append(rel)
+                continue
+            if h.hexdigest() != core.digest(p):
+                mismatch.append(rel)
+            else:
+                checked.append(rel)
+    return {"checked": checked, "mismatch": mismatch}
 
 def write_snapshot(folder, data):
     (folder / "NETWORK_BASELINE.json").write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
