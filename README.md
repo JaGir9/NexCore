@@ -1,9 +1,28 @@
+# NexCore 3.0.0 — Reversible APK Engineering (development)
+
+Two-stage local CLI for authorized Android project recovery and rebuild.
+**Indonesia / English:** [Complete installation and usage guide](docs/V3_GUIDE_ID_EN.txt).
+
+Windows: install Python 3.11/3.12, run INSTALL.bat, install external tools as
+described in the guide, then START_V3.bat. Menu 01 recovers a workspace;
+edit PROJECT and mapped DECODED files; menu 02 rebuilds and signs.
+No Android Studio or emulator required. External build tools and compatible
+dependencies are required. No promise of universal original-source recovery.
+The repository is public: never commit client files or credentials.
+
+Development status: new workflow is not yet independently verified end-to-end.
+JADX output is analysis-only. Automatic codecs are deliberately conservative.
+See the guide for supported formats, signing choices and limitations.
+The existing V2 CLI and all 60 actions remain available via START.bat.
+
+---
+
 # NexCore 2.0.0 — Universal Offline Edition
 
-Private Python CLI with 60 menu actions for individual files, folders, batch processing, authenticated NXC archives, common encrypted formats, Android builds and source analysis.
+Python CLI with 60 menu actions for individual files, folders, batch processing, authenticated NXC archives, common encrypted formats, Android builds and source analysis.
 
 ## Quick start Windows
-Install Python 3.11/3.12. Clone this private repository or download ZIP while logged in.
+Install Python 3.11/3.12. Clone this repository or download ZIP.
 Run setup.bat in CMD, then START.bat. UPDATE.bat updates a Git clone.
 External Android and decompiler tools are optional and installed separately.
 
