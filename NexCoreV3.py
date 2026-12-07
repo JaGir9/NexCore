@@ -24,8 +24,9 @@ import unittest
 import zlib
 from pathlib import Path
 import NexCore as core
+import NexNetwork as network
 
-VERSION = "3.1.0"
+VERSION = "3.2.0"
 LIMIT = 32 * 1024 * 1024
 MAX_DEPTH = 24
 MAX_SCAN = 50000
@@ -436,6 +437,27 @@ def signer_fingerprints(p):
                           capture_output=True, text=True, check=True)
     return sorted(x.lower() for x in re.findall(r"(?m)^Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", proc.stdout))
 
+def decoded_network_inputs(project, mapping):
+    # Inspect the effective source bytes in the staged project, including
+    # edited mapped data after reverse encoding. Never execute scripts.
+    for item in mapping["files"]:
+        rel = item["original"]
+        label = "decoded::" + rel
+        p = within(project, rel)
+        if not p.is_file() or p.stat().st_size > LIMIT:
+            yield label, None
+            continue
+        try:
+            raw = p.read_bytes()
+            for layer in item["layers"]:
+                raw = decode_layer(raw, layer)
+            yield label, raw
+        except (ValueError, OSError, EOFError, lzma.LZMAError, zlib.error, core.NexError):
+            yield label, None
+
+def network_snapshot(project, mapping):
+    return network.snapshot(project, decoded_network_inputs(project, mapping))
+
 def recover(p, args):
     core.trusted(args.trusted)
     ws = core.new_output(p.stem + "-workspace", p)
@@ -455,7 +477,12 @@ def recover(p, args):
         kind = core.detect(q)
         certs, warnings = [], []
         package = None
+        apk_network = None
         if kind == "apk":
+            try:
+                apk_network = network.apk_snapshot(q)
+            except (OSError, core.NexError, subprocess.CalledProcessError):
+                warnings.append("Original compiled permissions could not be verified")
             try:
                 package = package_id(q)
             except (OSError, core.NexError, subprocess.CalledProcessError):
@@ -483,6 +510,7 @@ def recover(p, args):
                 try:
                     certs = signer_fingerprints(references[0])
                     package = package_id(references[0])
+                    apk_network = network.apk_snapshot(references[0])
                 except (OSError, core.NexError, subprocess.CalledProcessError):
                     warnings.append("Reference APK signer unavailable")
             kind = core.detect(project)
@@ -500,7 +528,10 @@ def recover(p, args):
     warnings += warn
     mapping = {"schema": SCHEMA, "kind": kind, "original_certificates": certs,
                "files": rec, "warnings": warnings, "analysis_hashes": analysis_hashes,
-               "project_inventory": inventory(project), "original_package": package, "engine_version": VERSION}
+               "project_inventory": inventory(project), "original_package": package, "engine_version": VERSION,
+               "original_apk_network": apk_network}
+    mapping["network_baseline"] = network_snapshot(project, mapping)
+    network.write_snapshot(reports, mapping["network_baseline"])
     (ws / "RECOVERY_MAP.json").write_text(json.dumps(mapping, indent=2), encoding="utf-8")
     lines = ["NEXCORE 3 RECOVERY / RIWAYAT PEMULIHAN", "Project type: " + kind,
              "Edit PROJECT/ for buildable files; DECODED/ for mapped codec assets.",
@@ -514,6 +545,7 @@ def recover(p, args):
     lines += ["WARNINGS / PERINGATAN"] + warnings
     (reports / "RECOVERY_HISTORY.txt").write_text("\n".join(lines), encoding="utf-8")
     project_report(ws, project, mapping)
+    print("NETWORK:", mapping["network_baseline"]["mode"], "(static indicators only)")
     print("WORKSPACE:", ws)
     print("Edit PROJECT or DECODED, then run stage 02. / Edit lalu jalankan tahap 02.")
     return ws
@@ -621,9 +653,17 @@ def build(ws, args):
         (out / "CHANGE_REPORT.json").write_text(json.dumps(delta, indent=2), encoding="utf-8")
     if mode not in ("original", "test", "custom", "unsigned", "dual", "debug"):
         stop("Invalid signing mode")
+    print("BUILD OUTPUT:", out)
     with tempfile.TemporaryDirectory(prefix="nexcore-stage-") as td:
         stage = core.copy_project(ws / "PROJECT", Path(td) / "project")
         mapped_changes = apply_changes(ws, stage, mapping)
+        network_after = network_snapshot(stage, mapping)
+        network_delta = network.compare(mapping.get("network_baseline"), network_after)
+        network.write_compare(out, network_delta)
+        if network_delta["review"]:
+            print("NETWORK REVIEW: " + network_delta["status"] + ". See SERVER_COMPARISON.txt.")
+            if getattr(args, "strict_network", False):
+                stop("Network review required; original untouched")
         kind = core.detect(stage)
         if kind == "apktool-project":
             raw = Path(td) / "rebuilt.apk"
@@ -651,6 +691,23 @@ def build(ws, args):
         else:
             stop("Unsupported project type: " + kind)
         observed_package = package_id(raw)
+        compiled_network = network.apk_snapshot(raw)
+        original_network = mapping.get("original_apk_network")
+        network_delta["compiled_apk_before"] = original_network
+        network_delta["compiled_apk_after"] = compiled_network
+        if original_network:
+            network_delta["compiled_permissions_added"] = sorted(set(compiled_network["permissions"]) - set(original_network["permissions"]))
+            network_delta["compiled_permissions_removed"] = sorted(set(original_network["permissions"]) - set(compiled_network["permissions"]))
+            if network_delta["compiled_permissions_added"] or network_delta["compiled_permissions_removed"]:
+                network_delta["status"] = "REVIEW_REQUIRED"
+                network_delta["review"] = True
+            if original_network["internet"] != compiled_network["internet"]:
+                network_delta["internet_permission_changed"] = True
+        network.write_compare(out, network_delta)
+        if network_delta["review"] and getattr(args, "strict_network", False):
+            stop("Compiled network review required; APK not published")
+        if network_delta["review"]:
+            print("WARNING: review network report before installation or server testing.")
         if mapping.get("original_package") and observed_package != mapping["original_package"]:
             stop("Package identity changed; review before building")
         if kind == "apktool-project":
@@ -710,8 +767,12 @@ def build(ws, args):
             if mode in ("unsigned", "dual"):
                 shutil.copy2(unsigned_ready, out / "Release_Unsigned.apk")
     apks = sorted(out.glob("*.apk"))
+    verified_signers = {}
+    for apk in apks:
+        verified_signers[apk.name] = [] if apk.name == "Release_Unsigned.apk" else signer_fingerprints(apk)
+    network.signing_report(out, mapping.get("original_certificates", []), verified_signers, mode)
     (out / "SHA256.txt").write_text("".join(core.digest(p) + "  " + p.name + "\n" for p in apks), encoding="utf-8")
-    (out / "BUILD_REPORT.txt").write_text("Build complete / Build selesai\nPackage: " + observed_package + "\nBaseline: " + str(baseline) + "\nMapped changed assets: " + str(len(mapped_changes)) + "\nSigning: " + mode + "\nOriginal certificate comparison: " + ("available" if expected else "not available") +
+    (out / "BUILD_REPORT.txt").write_text("Build complete / Build selesai\nNetwork audit: " + network_delta["status"] + "\nServer acceptance: NOT_TESTED\nPackage: " + observed_package + "\nBaseline: " + str(baseline) + "\nMapped changed assets: " + str(len(mapped_changes)) + "\nSigning: " + mode + "\nOriginal certificate comparison: " + ("available" if expected else "not available") +
         "\nSigned output verified cryptographically where applicable; runtime not tested.\nUnsigned APK is not installable.\n", encoding="utf-8")
     if mode == "original" and not expected:
         print("WARNING: project signing used; original certificate not independently matched.")
@@ -814,6 +875,7 @@ def main():
     parser.add_argument("--alias")
     parser.add_argument("--signing-env", action="store_true", help="Use explicitly provided NEXCORE_KS_PASS and NEXCORE_KEY_PASS; never logged")
     parser.add_argument("--extra-analysis", action="store_true", help="Optional analysis-only adapters for compiled assets")
+    parser.add_argument("--strict-network", action="store_true", help="Stop build on static network changes or absent baseline; never changes auth")
     args = parser.parse_args()
     try:
         if args.command == "self-test":
