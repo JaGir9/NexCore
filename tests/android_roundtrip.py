@@ -3,6 +3,7 @@ No client APK, private production key, emulator or runtime test is used.
 """
 import base64
 import gzip
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -24,7 +25,7 @@ def latest(root, pattern):
 def encode(data):
     return base64.b64encode(gzip.compress(data.hex().encode("ascii"), mtime=0))
 
-def main():
+def fixture(online):
     with tempfile.TemporaryDirectory(prefix="nexcore-fixture-") as td:
         p = Path(td)
         env = dict(os.environ, NEXCORE_HOME=str(p / "home"),
@@ -36,9 +37,15 @@ def main():
         manifest.write_text("""<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="local.nexcore.fixture" android:versionCode="1" android:versionName="1.0">
 <uses-sdk android:minSdkVersion="23" android:targetSdkVersion="35"/>
 <application android:label="NexCore Fixture"><activity android:name=".MainActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity></application></manifest>""", encoding="utf-8")
+        if online:
+            text = manifest.read_text(encoding="utf-8").replace("<application ", '<uses-permission android:name="android.permission.INTERNET"/><application ')
+            manifest.write_text(text, encoding="utf-8")
         assets = p / "assets"
         assets.mkdir()
         (assets / "opaque.bin").write_bytes(encode(b'{"message":"before"}'))
+        config_bytes = encode(b'{"endpoint":"https://api.example.invalid/v1/submit","method":"POST","schema":{"field":"value"}}')
+        if online:
+            (assets / "network.bin").write_bytes(config_bytes)
         java = p / "MainActivity.java"
         java.write_text("""package local.nexcore.fixture;
 public class MainActivity extends android.app.Activity {
@@ -70,7 +77,13 @@ public class MainActivity extends android.app.Activity {
         run(sys.executable, CLI, "recover", original, "--trusted", env=env)
         ws = latest(output, "original-workspace-*")
         assert (ws / "RECOVERY_MAP.json").is_file()
-        run(sys.executable, CLI, "baseline", ws, "--trusted", env=env)
+        mapping = json.loads((ws / "RECOVERY_MAP.json").read_text(encoding="utf-8"))
+        assert mapping["original_apk_network"]["internet"] == online, mapping["original_apk_network"]
+        audit = mapping["network_baseline"]
+        assert audit["mode"] == ("NETWORK_INDICATORS_FOUND" if online else "NO_NETWORK_INDICATORS_FOUND"), audit["mode"]
+        if online:
+            assert ["https", "api.example.invalid"] in audit["hosts"]
+        run(sys.executable, CLI, "baseline", ws, "--trusted", "--strict-network", env=env)
         assert (ws / "REPORTS/BASELINE_RESULT.txt").is_file()
         decoded = ws / "DECODED/assets/opaque.bin.decoded.json"
         assert decoded.read_bytes() == b'{"message":"before"}'
@@ -81,14 +94,41 @@ public class MainActivity extends android.app.Activity {
         assert "ORIGINAL_MARKER" in text
         smali[0].write_text(text.replace("ORIGINAL_MARKER", "UPDATED_MARKER"), encoding="utf-8")
         run(sys.executable, CLI, "rebuild", ws, "--trusted", "--signing", "original",
-            "--keystore", key, "--alias", "fixture", "--signing-env", env=env)
+            "--keystore", key, "--alias", "fixture", "--signing-env", "--strict-network", env=env)
         rebuilt = latest(output, "*-build-*") / "Original_Signed.apk"
         run("apksigner", "verify", "--verbose", rebuilt)
         with zipfile.ZipFile(rebuilt) as z:
             assert bytes.fromhex(gzip.decompress(base64.b64decode(z.read("assets/opaque.bin"))).decode("ascii")) == b'{"message":"after"}'
             assert b"UPDATED_MARKER" in z.read("classes.dex")
+            if online:
+                assert z.read("assets/network.bin") == config_bytes
+        audit = json.loads((rebuilt.parent / "NETWORK_COMPARISON.json").read_text(encoding="utf-8"))
+        assert audit["status"] == "NO_DETECTED_CHANGES", audit
+        assert audit["compiled_apk_after"]["internet"] == online
+        signer = json.loads((rebuilt.parent / "SIGNATURE_COMPATIBILITY.txt").read_text(encoding="utf-8"))
+        assert signer["outputs"][rebuilt.name] == "MATCH"
+        if online:
+            different = p / "different.jks"
+            run("keytool", "-genkeypair", "-keystore", different, "-alias", "fixture", "-keyalg", "RSA", "-keysize", "2048", "-validity", "30", "-dname", "CN=Different Fixture", "-storepass", "fixture-only-password", "-keypass", "fixture-only-password", "-noprompt")
+            run(sys.executable, CLI, "rebuild", ws, "--trusted", "--signing", "custom", "--keystore", different, "--alias", "fixture", "--signing-env", "--strict-network", env=env)
+            custom = latest(output, "*-build-*") / "Custom_Signed.apk"
+            with zipfile.ZipFile(custom) as z:
+                assert z.read("assets/network.bin") == config_bytes
+            result = json.loads((custom.parent / "SIGNATURE_COMPATIBILITY.txt").read_text(encoding="utf-8"))
+            assert result["outputs"][custom.name] == "DIFFERENT"
+            assert result["server_acceptance"] == "NOT_TESTED"
+            # An intentional endpoint edit is stopped in strict mode; no traffic.
+            (ws / "DECODED/assets/network.bin.decoded.json").write_bytes(b'{"endpoint":"https://changed.example.invalid/v2"}')
+            failed = subprocess.run([sys.executable, str(CLI), "rebuild", str(ws), "--trusted", "--signing", "unsigned", "--strict-network"], env=env)
+            assert failed.returncode != 0
+            blocked = latest(output, "*-build-*")
+            assert not list(blocked.glob("*.apk"))
+            delta = json.loads((blocked / "NETWORK_COMPARISON.json").read_text(encoding="utf-8"))
+            assert delta["review"] and ["https", "changed.example.invalid"] in delta["added_hosts"]
+        print("PASS: online configuration unchanged with original/custom signer" if online else "PASS: offline fixture retains no INTERNET permission")
         print("PASS: synthetic APK recovery, baseline, decoded asset edit, Smali edit, original signing, APK verification.")
         print("Runtime installation/launch is not covered by this test.")
 
 if __name__ == "__main__":
-    main()
+    fixture(False)
+    fixture(True)
