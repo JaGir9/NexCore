@@ -1,0 +1,138 @@
+NEXCORE V3.2.0 — PROFESSIONAL NETWORK PRESERVATION
+==================================================
+INDONESIA
+1. Unduh ZIP branch nexcore-v3.2 atau gunakan CMD Windows:
+   git clone -b nexcore-v3.2 https://github.com/JaGir9/NexCore.git
+   cd NexCore
+   INSTALL.bat
+   Python 3.11/3.12 wajib. Git opsional untuk ZIP. Installer Python dan
+   self-test otomatis; INSTALL_TOOLS.bat menawarkan sebagian tool via
+   WinGet/sdkmanager. Android CLI dan Apktool masih perlu setup.
+   Ikuti docs/V31_GUIDE_ID_EN.txt bagian toolchain (JDK/SDK/Gradle
+   sesuai proyek; Android Studio dan emulator tidak diperlukan).
+   Buka CMD baru, jalankan START.bat doctor dan START.bat self-test.
+
+2. Simpan APK atau arsip di folder NexCore atau INPUT (buat jika belum
+   ada). Jalankan START.bat, menu 01. Daftar input yang ditemukan
+   otomatis tampil. Ketik nomor, nama lengkap, nama tanpa ekstensi,
+   atau lokasi lengkap. Jika nama ganda, pilih nomor atau path.
+   Contoh CLI: START.bat recover ClientApp
+   Hasil di %USERPROFILE%\.nexcore\output atau NEXCORE_HOME yang diatur.
+   Pilih menu 06 untuk baseline sebelum edit. Pilih workspace berdasarkan
+   nomor, nama lengkap, atau prefix nama APK (jika hanya satu cocok).
+   Contoh: START.bat baseline ClientApp --strict-network
+
+3. Edit PROJECT (source asli, Smali, XML, assets) atau DECODED (aset
+   berlapis yang dapat dipulihkan). ANALYSIS_ONLY hanya analisis; edit
+   di sana ditolak pada build. Jangan ubah RECOVERY_MAP.json.
+   Menu 02 atau START.bat rebuild ClientApp --signing dual
+   Untuk pemeriksaan jaringan paling konservatif:
+     START.bat rebuild ClientApp --signing dual --strict-network
+   Mode strict menolak perubahan yang terdeteksi pada file/indikasi
+   jaringan, baseline tidak tersedia, atau batas analisis tercapai.
+   Workspace V3.1 tetap dapat dibangun tanpa strict, tetapi tidak punya
+   baseline audit jaringan V3.2; recovery baru diperlukan untuk strict.
+   Jalankan ulang menu 02 setelah edit tanpa recovery ulang.
+
+4. Analisis jaringan otomatis, lokal, tidak mengirim traffic:
+   - NETWORK_BASELINE.json dan SERVER_INFO.txt dibuat pada recovery.
+   - Mendeteksi kandidat domain/IP literal dengan URL HTTP(S), WS(S),
+     MQTT(S), FTP(S), indikator client HTTP/socket, request method/body,
+     autentikasi, Firebase, integrity dan kebijakan TLS.
+   - Memeriksa file buildable dan isi data berlapis yang telah dipetakan.
+   - Menyimpan host/protokol, hash URL literal, hash file serta kategori
+     indikasi; bukan URL utuh, query, userinfo, header, token, atau payload.
+   - Membandingkan perubahan di staging; untuk APK Apktool, memeriksa
+     byte aset jaringan yang terdeteksi dalam APK output.
+   - Membandingkan izin manifest APK asli/hasil bila ada referensi;
+     mencatat ABI dan jumlah DEX. Tidak menambah izin INTERNET, tidak
+     menulis ulang endpoint, data, konfigurasi keamanan, atau auth.
+   - Secara default build dihentikan jika literal endpoint berubah atau
+     izin INTERNET hasil kompilasi berbeda dengan APK referensi.
+     Jika perubahan memang diminta dan berizin, --allow-network-changes
+     mengizinkan perubahan tersebut; tidak membypass strict mode atau
+     mekanisme keamanan. Perubahan file terkait jaringan lain memicu
+     peringatan; gunakan --strict-network agar build dihentikan.
+   - NETWORK_COMPARISON.json dan SERVER_COMPARISON.txt di folder build.
+     SIGNATURE_COMPATIBILITY.txt mencatat MATCH, DIFFERENT, NO_REFERENCE
+     atau UNSIGNED_OR_UNVERIFIED. Server acceptance selalu NOT_TESTED.
+
+5. Interpretasi:
+   NETWORK_INDICATORS_FOUND = indikasi komunikasi ditemukan.
+   NO_NETWORK_INDICATORS_FOUND = tidak ditemukan pada cakupan scan;
+   BUKAN bukti aplikasi offline. Dynamic URL, kode native, file besar,
+   kode terenkripsi/obfuscated, remote config, library, proxy atau
+   traffic runtime mungkin tidak terlihat. Gradle/tool URLs juga dapat
+   menjadi kandidat non-runtime. Cakupan dibatasi 4 MiB/file dan
+   128 MiB/workspace scan; lihat coverage. File rahasia dikecualikan.
+   NO_DETECTED_CHANGES = tidak ada perubahan statis terdeteksi pada
+   cakupan ini; tidak membuktikan payload/header/autentikasi identik.
+   REVIEW_REQUIRED = periksa laporan dan perubahan sumber.
+   NO_BASELINE = belum ada baseline audit dari recovery V3.2.
+   Aplikasi offline tidak ditambahkan koneksi oleh NexCore. Aplikasi
+   online tetap memakai konfigurasi asli jika tidak diedit.
+   APK dengan signing berbeda mungkin ditolak oleh server, Play
+   Integrity atau pembatasan API. Pemilik server perlu menyetujui
+   sertifikat testing atau menyediakan signing resmi. Tidak ada bypass.
+   Uji dengan akun/lingkungan resmi dan data pengujian; jangan kirim
+   data produksi atau rahasia tanpa izin. NexCore tidak mengetes koneksi
+   server secara aktif dan tidak membuat klaim server menerima data.
+
+6. Pilihan signing: auto, original, test, custom, unsigned, dual, debug.
+   Debug untuk varian proyek source; APK hasil Apktool gunakan test/custom.
+   Untuk keystore sah:
+     START.bat rebuild ClientApp --signing custom --keystore "D:\keys\test.jks" --alias test
+   Tool meminta password. --signing-env memakai variabel yang disediakan
+   pemilik, tidak dicatat dalam log oleh engine. Unsigned tidak dapat
+   diinstal; test/custom signed perlu HP testing dan pengujian manual.
+   Original hanya dapat diklaim cocok jika fingerprint referensi cocok.
+   Lihat panduan V3.1 untuk detail signing/kompatibilitas.
+
+7. Menu 05 membuka semua 60 fitur lama. UPDATE.bat menggunakan git pull
+   untuk branch aktif jika diunduh via git. Untuk migrasi branch:
+     git fetch origin
+     git switch nexcore-v3.2
+   Jika branch lokal belum ada: git switch --track origin/nexcore-v3.2
+   Backup perubahan lokal dahulu. Jangan commit APK/source klien/keys
+   ke repo PUBLIC; simpan input di INPUT atau di luar repo.
+   .gitignore membantu, tetapi bukan jaminan data tidak ikut terunggah.
+
+ENGLISH
+1. Download nexcore-v3.2 ZIP or clone the branch; install Python 3.11/3.12.
+   Run INSTALL.bat, optionally INSTALL_TOOLS.bat. External toolchain
+   setup is still partly manual; see docs/V31_GUIDE_ID_EN.txt for JDK,
+   Android CLI, SDK, Apktool, Gradle, JADX and optional tools.
+   Run START.bat doctor and START.bat self-test in a new CMD.
+2. Put an authorized APK or archive in NexCore or INPUT. Run START.bat,
+   select 01 and select a number, filename, unique stem or full path.
+   Menu 06 builds an unmodified baseline. Choose a workspace by number,
+   full name or unique original-name prefix. Default workspace storage
+   is ~/.nexcore/output; NEXCORE_HOME can override it.
+3. Edit PROJECT or mapped DECODED, not ANALYSIS_ONLY. Preserve original
+   and recovery map. Menu 02 rebuilds the workspace, or:
+     START.bat rebuild ClientApp --signing dual --strict-network
+   Strict mode stops on detected network-related changes, missing
+   baseline or analysis limits. Non-strict builds warn on other network
+   file changes. Endpoint literal or INTERNET permission changes are
+   blocked by default; --allow-network-changes is an explicit authorized
+   change option, not a security bypass and not an override of strict.
+4. Offline static network audit preserves original files; no HTTP,
+   DNS, server authentication, data transmission or endpoint rewriting.
+   Reports contain candidate hosts/protocols, fingerprints and indicators,
+   not raw paths/queries, userinfo, tokens, request headers or payload.
+   Checks cover staged source, mapped decoded assets, detected Apktool
+   network assets, and original/rebuilt APK manifest permissions when a
+   baseline APK exists. See coverage and limits in the Indonesian section.
+5. NO_NETWORK_INDICATORS_FOUND is not proof of offline behavior.
+   NO_DETECTED_CHANGES is not proof of identical runtime requests.
+   Hidden/dynamic configuration and compiled or native code may not be
+   detected. No server is added to an offline app by NexCore.
+   A changed signer may be rejected. Only the server owner can authorize
+   test certificates or provide valid signing. Never bypass security.
+   SIGNATURE_COMPATIBILITY.txt explicitly reports server acceptance as
+   NOT_TESTED. Use owner-approved test accounts and environments and
+   manually test a signed APK on a phone; unsigned APK cannot install.
+6. Menu 05 / START.bat legacy provides the original 60 tools. Keep
+   original and workspace backups outside the public Git repository.
+   See README, V31 guide and GitHub Actions for full instructions and
+   test status. CI uses synthetic fixtures only, not customer servers.
