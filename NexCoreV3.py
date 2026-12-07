@@ -703,6 +703,13 @@ def build(ws, args):
                 network_delta["review"] = True
             if original_network["internet"] != compiled_network["internet"]:
                 network_delta["internet_permission_changed"] = True
+        if kind == "apktool-project":
+            network_delta["network_assets"] = network.verify_assets(raw, stage, network_after)
+            if network_delta["network_assets"]["mismatch"]:
+                network_delta["status"] = "REVIEW_REQUIRED"
+                network_delta["review"] = True
+                network.write_compare(out, network_delta)
+                stop("Network-related asset mismatch in APK; output not published")
         network.write_compare(out, network_delta)
         if network_delta["review"] and getattr(args, "strict_network", False):
             stop("Compiled network review required; APK not published")
@@ -924,6 +931,11 @@ def select_path(value, workspace=False, base=None, output=None):
     # For simple names, detect ambiguity across search roots first.
     typed = Path(token).expanduser()
     simple = token and not typed.is_absolute() and "/" not in token and "\\" not in token
+    if token and not simple:
+        p = core.source(token)
+        if workspace and not (p / "RECOVERY_MAP.json").is_file():
+            stop("Not a recovery workspace")
+        return p
     candidates = candidate_inputs(workspace, base, output)
     def matches(p):
         key = token.casefold()
