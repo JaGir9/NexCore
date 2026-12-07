@@ -1,4 +1,12 @@
 # Changelog
+## 3.2.0
+- Local static network baseline, redacted host evidence, decoded asset analysis and comparison.
+- Default guard for detected endpoint/INTERNET permission changes; optional strict review.
+- Compiled permission and network asset verification, signer comparison and explicit untested server status.
+- Input/workspace discovery by number, name, stem or path.
+- Online/offline synthetic APK fixtures, privacy tests, bilingual guide and local project ignore rules.
+- No automatic server traffic, authentication changes or security bypass. Detection is partial; runtime testing required.
+
 ## 3.1.0
 - Conservative content-based layered decoding, expanded reversible codecs and resource budgets.
 - File inventory, change reports, baseline rebuild, syntax checks and mapped asset verification.
