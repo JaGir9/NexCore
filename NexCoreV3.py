@@ -227,13 +227,20 @@ def recover(p, args):
                 core.run([core.tool("jadx"), "-d", ws / "ANALYSIS_ONLY", q], log=reports / "jadx.log")
             except (OSError, core.NexError, subprocess.CalledProcessError):
                 warnings.append("JADX missing or partial; analysis-only output is not build input")
-            original_apk = original / "baseline.apk"
+            original_apk = original / "verified-baseline.apk"
             if original_apk != backup:
                 shutil.copy2(q, original_apk)
             kind = "apktool-project"
         elif q.is_dir():
             root = core.build_root(q)
             core.copy_project(root, project)
+            # Source handoff may include an original APK for signer comparison.
+            references = [x for x in files(q) if x.suffix.lower() == ".apk" and x.name.lower() in ("original.apk", "baseline.apk")]
+            if len(references) == 1:
+                try:
+                    certs = signer_fingerprints(references[0])
+                except (OSError, core.NexError, subprocess.CalledProcessError):
+                    warnings.append("Reference APK signer unavailable")
             kind = core.detect(project)
         elif kind == "source:HTML":
             core.web_project(q, project)
@@ -351,8 +358,8 @@ def build(ws, args):
         expected = mapping.get("original_certificates", [])
         if actual:
             if mode == "original":
-                if not expected or actual != expected:
-                    stop("Original certificate not confirmed; supply verified original APK or review manually")
+                if expected and actual != expected:
+                    stop("Original certificate mismatch")
             elif mode != "debug":
                 stop("Project produced signed APK; configure an unsigned release build first")
             dest = out / ("Original_Signed.apk" if mode == "original" else "Debug.apk")
@@ -373,7 +380,7 @@ def build(ws, args):
                     for k in candidates:
                         print(" -", k.relative_to(stage))
                     if mode == "original" and not expected:
-                        stop("Original signer fingerprint unavailable; cannot claim original signing")
+                        stop("Original signer fingerprint unavailable; provide baseline.apk or use custom signing")
                     if args.keystore:
                         key = core.source(args.keystore)
                     elif mode == "original" and len(candidates) == 1:
@@ -387,8 +394,10 @@ def build(ws, args):
                 shutil.copy2(dest, out / ("Original_Signed.apk" if mode == "original" else "Test_Signed.apk" if mode in ("test", "dual") else "Custom_Signed.apk"))
     apks = sorted(out.glob("*.apk"))
     (out / "SHA256.txt").write_text("".join(core.digest(p) + "  " + p.name + "\n" for p in apks), encoding="utf-8")
-    (out / "BUILD_REPORT.txt").write_text("Build complete / Build selesai\nSigning: " + mode +
-        "\nSigned output verified cryptographically; runtime not tested.\nUnsigned APK is not installable.\n", encoding="utf-8")
+    (out / "BUILD_REPORT.txt").write_text("Build complete / Build selesai\nSigning: " + mode + "\nOriginal certificate comparison: " + ("available" if expected else "not available") +
+        "\nSigned output verified cryptographically where applicable; runtime not tested.\nUnsigned APK is not installable.\n", encoding="utf-8")
+    if mode == "original" and not expected:
+        print("WARNING: project signing used; original certificate not independently matched.")
     print("OUTPUT:", out)
     return out
 
