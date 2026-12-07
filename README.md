@@ -1,3 +1,45 @@
+# NexCore 3.2.0 — Professional Network Preservation
+
+**[Indonesia / English V3.2 guide](docs/V32_GUIDE_ID_EN.txt)**
+
+Local authorized recovery and rebuild, with static network audit and
+original configuration preservation. No automatic network transmission,
+server rewriting or authentication bypass. Network indicators are not
+proof of online/offline behavior or server acceptance.
+
+```bat
+git clone -b nexcore-v3.2 https://github.com/JaGir9/NexCore.git
+cd NexCore
+INSTALL.bat
+START.bat doctor
+START.bat
+```
+
+Put APKs in the repository folder or INPUT (keep private projects outside
+Git). Menu 01 lists input files; select number/name/stem/path. Menu 06
+tests baseline. Edit PROJECT/DECODED; menu 02 lists workspaces. Menu 05
+retains 60 legacy tools. Example:
+
+```bat
+START.bat recover ClientApp
+START.bat baseline ClientApp --strict-network
+START.bat rebuild ClientApp --signing dual --strict-network
+```
+
+New: network evidence and host-only reports, layered decoded-asset
+inspection, comparison before/after, compiled permissions, packaged asset
+verification, and signing compatibility reports. Detected endpoint or
+INTERNET permission changes are blocked by default. Strict mode stops on
+review-required or absent baseline. Server acceptance is NOT_TESTED.
+No server added to offline apps. No guarantee of exact source recovery
+or identical runtime behavior. Authorized test signing may require server
+owner approval. No Android Studio required; external tools still partly
+manual. Never commit client files, credentials or keys to this public repo.
+
+See Actions for CI, and the bilingual guide for setup and limitations.
+
+---
+
 # NexCore 3.1.0 — Professional Reversible APK Engineering
 
 Authorized local Android recovery and rebuild workspace, with conservative
