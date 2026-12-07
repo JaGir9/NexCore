@@ -18,3 +18,29 @@ jobs:
       - run: python -m py_compile NexCore.py NexCoreV3.py
       - run: python NexCore.py self-test
       - run: python NexCoreV3.py self-test
+
+  android-roundtrip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Install fixture toolchain
+        shell: bash
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          mkdir -p "$RUNNER_TEMP/nexcore-bin"
+          curl --fail --location --retry 3 -o "$RUNNER_TEMP/nexcore-bin/apktool.jar" https://github.com/iBotPeaches/Apktool/releases/download/v2.11.1/apktool_2.11.1.jar
+          printf '#!/bin/sh\nexec java -jar "$(dirname "$0")/apktool.jar" "$@"\n' > "$RUNNER_TEMP/nexcore-bin/apktool"
+          chmod +x "$RUNNER_TEMP/nexcore-bin/apktool"
+          echo "$RUNNER_TEMP/nexcore-bin" >> "$GITHUB_PATH"
+      - run: python -m pip install -r requirements.txt
+      - run: python tests/android_roundtrip.py
