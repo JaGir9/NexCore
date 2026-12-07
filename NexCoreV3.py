@@ -662,6 +662,9 @@ def build(ws, args):
         network.write_compare(out, network_delta)
         if network_delta["review"]:
             print("NETWORK REVIEW: " + network_delta["status"] + ". See SERVER_COMPARISON.txt.")
+            endpoints = network_delta.get("endpoint_literal_changes", {})
+            if any(endpoints.values()) and not getattr(args, "allow_network_changes", False):
+                stop("Endpoint literals changed; build blocked. Restore configuration or explicitly authorize changes with --allow-network-changes.")
             if getattr(args, "strict_network", False):
                 stop("Network review required; original untouched")
         kind = core.detect(stage)
@@ -711,6 +714,8 @@ def build(ws, args):
                 network.write_compare(out, network_delta)
                 stop("Network-related asset mismatch in APK; output not published")
         network.write_compare(out, network_delta)
+        if network_delta.get("internet_permission_changed") and not getattr(args, "allow_network_changes", False):
+            stop("INTERNET permission changed; APK not published. Restore configuration or explicitly authorize changes.")
         if network_delta["review"] and getattr(args, "strict_network", False):
             stop("Compiled network review required; APK not published")
         if network_delta["review"]:
@@ -982,6 +987,7 @@ def main():
     parser.add_argument("--signing-env", action="store_true", help="Use explicitly provided NEXCORE_KS_PASS and NEXCORE_KEY_PASS; never logged")
     parser.add_argument("--extra-analysis", action="store_true", help="Optional analysis-only adapters for compiled assets")
     parser.add_argument("--strict-network", action="store_true", help="Stop build on static network changes or absent baseline; never changes auth")
+    parser.add_argument("--allow-network-changes", action="store_true", help="Explicitly authorize intended endpoint or INTERNET permission changes; does not disable strict mode or security checks")
     args = parser.parse_args()
     try:
         if args.command == "self-test":
