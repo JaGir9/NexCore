@@ -342,6 +342,31 @@ def project_report(ws, project, mapping):
         lines.append(meta["role"] + " | " + meta["format"] + " | " + str(meta["bytes"]) + " | " + meta["sha256"] + " | " + path)
     (report / "FILE_INVENTORY.txt").write_text("\n".join(lines), encoding="utf-8")
 
+def find_project(root):
+    supported = {"gradle", "flutter", "android-subproject", "buildozer", "web", "apktool-project"}
+    if core.detect(root) in supported:
+        return root
+    queue = [(root, 0)]
+    matches = []
+    inspected = 0
+    while queue:
+        parent, depth = queue.pop(0)
+        if depth >= 5:
+            continue
+        for child in sorted(parent.iterdir()):
+            if child.is_symlink() or not child.is_dir() or child.name.startswith(".") or child.name in ("build", "node_modules", "__MACOSX"):
+                continue
+            inspected += 1
+            if inspected > 5000:
+                stop("Project root search limit exceeded")
+            if core.detect(child) in supported:
+                matches.append(child)
+            else:
+                queue.append((child, depth + 1))
+    if len(matches) != 1:
+        stop("Expected exactly one supported project root; select the desired project directory")
+    return matches[0]
+
 def archive_root(p, dest, args):
     for _ in range(5):
         kind = core.detect(p)
@@ -351,18 +376,57 @@ def archive_root(p, dest, args):
             p = core.zip_extract(p, dest, core.password())
         elif kind in ("rar", "7z"):
             p = core.external_archive(p, dest, args)
+        elif kind == "tar":
+            p = core.tar_extract(p, dest)
         elif kind == "nxc":
             dest.mkdir()
             p = core.decode(p, dest, core.password())
         else:
             return p
         children = list(p.iterdir())
-        if len(children) == 1 and children[0].is_file() and core.detect(children[0]) in ("zip", "encrypted-zip", "rar", "7z", "nxc", "apk"):
+        if len(children) == 1 and children[0].is_file() and core.detect(children[0]) in ("zip", "encrypted-zip", "rar", "7z", "nxc", "apk", "tar"):
             p = children[0]
             dest = dest.parent / (dest.name + "-nested")
             continue
         return p
     stop("Archive nesting limit exceeded")
+
+def supplementary_analysis(project, target, reports):
+    """Optional local decompilers; never used as compiler input."""
+    warnings = []
+    count = 0
+    for p in files(project):
+        if sensitive_path(p):
+            continue
+        ext = p.suffix.lower()
+        if ext not in (".jar", ".class", ".dex", ".pyc", ".so", ".elf", ".wasm"):
+            continue
+        if p.stat().st_size > LIMIT:
+            warnings.append(p.relative_to(project).as_posix() + ": analysis size limit")
+            continue
+        count += 1
+        if count > 100:
+            warnings.append("Additional analysis limited to 100 compiled files")
+            break
+        rel = p.relative_to(project).as_posix()
+        out = within(target, rel + ".analysis")
+        out.mkdir(parents=True, exist_ok=True)
+        try:
+            if ext in (".jar", ".class", ".dex"):
+                core.run([core.tool("jadx"), "-d", out, p], log=out / "jadx.log")
+            elif ext == ".pyc":
+                try:
+                    engine = core.tool("uncompyle6")
+                except core.NexError:
+                    engine = core.tool("decompyle3")
+                core.run([engine, "-o", out, p], log=out / "python.log")
+            elif ext == ".wasm":
+                core.run([core.tool("wasm2wat"), p, "-o", out / "module.wat"], log=out / "wasm.log")
+            else:
+                core.run([core.tool("objdump"), "-x", p], log=out / "headers.txt")
+        except (core.NexError, OSError, subprocess.CalledProcessError):
+            warnings.append(rel + ": optional analysis tool missing or failed")
+    return warnings
 
 def signer_fingerprints(p):
     proc = subprocess.run([core.tool("apksigner"), "verify", "--print-certs", str(p)],
@@ -408,7 +472,7 @@ def recover(p, args):
                 shutil.copy2(q, original_apk)
             kind = "apktool-project"
         elif q.is_dir():
-            root = core.build_root(q)
+            root = find_project(q)
             core.copy_project(root, project)
             # Source handoff may include an original APK for signer comparison.
             references = [x for x in files(q) if x.suffix.lower() == ".apk" and x.name.lower() in ("original.apk", "baseline.apk")]
@@ -425,6 +489,10 @@ def recover(p, args):
         else:
             stop("No supported Android project or APK; use legacy tools for standalone analysis")
     rec, warn = scan(project, edit)
+    if getattr(args, "extra_analysis", False):
+        extra = ws / "ANALYSIS_ONLY" / "EXTRA"
+        extra.mkdir(parents=True, exist_ok=True)
+        warn += supplementary_analysis(project, extra, reports)
     analysis_hashes = {x.relative_to(ws / "ANALYSIS_ONLY").as_posix(): core.digest(x) for x in files(ws / "ANALYSIS_ONLY")} if (ws / "ANALYSIS_ONLY").is_dir() else {}
     warnings += warn
     mapping = {"schema": SCHEMA, "kind": kind, "original_certificates": certs,
@@ -477,11 +545,15 @@ def key_candidates(root):
 def align(p, out):
     core.run([core.tool("zipalign"), "-P", "16", "-f", "4", p, out])
 
-def sign(p, out, key, alias=None):
+def sign(p, out, key, alias=None, credentials=False):
     # apksigner securely prompts for credentials. Never log passwords.
     cmd = [core.tool("apksigner"), "sign", "--ks", key, "--out", out]
     if alias:
         cmd += ["--ks-key-alias", alias]
+    if credentials:
+        if not os.environ.get("NEXCORE_KS_PASS") or not os.environ.get("NEXCORE_KEY_PASS"):
+            stop("Explicit credential environment variables not set")
+        cmd += ["--ks-pass", "env:NEXCORE_KS_PASS", "--key-pass", "env:NEXCORE_KEY_PASS"]
     core.run(cmd + [p])
     if not signer_fingerprints(out):
         stop("No signer fingerprint reported")
@@ -503,6 +575,8 @@ def build(ws, args):
     if mapping.get("schema") != SCHEMA or not isinstance(mapping.get("files"), list):
         stop("Unsupported workspace schema")
     analysis = ws / "ANALYSIS_ONLY"
+    if mapping.get("analysis_hashes") and not analysis.is_dir():
+        stop("ANALYSIS_ONLY folder missing; restore workspace")
     if analysis.is_dir():
         current = {x.relative_to(analysis).as_posix(): core.digest(x) for x in files(analysis)}
         if current != mapping.get("analysis_hashes", {}):
@@ -603,7 +677,7 @@ def build(ws, args):
                     else:
                         key = core.source(input("Authorized keystore path: "))
                     alias = args.alias
-                dest = sign(aligned, Path(td) / "signed.apk", key, alias)
+                dest = sign(aligned, Path(td) / "signed.apk", key, alias, getattr(args, "signing_env", False) and mode in ("original", "custom"))
                 if mode == "original" and signer_fingerprints(dest) != expected:
                     stop("Certificate mismatch: signed output not published")
                 shutil.copy2(dest, out / ("Original_Signed.apk" if mode == "original" else "Test_Signed.apk" if mode in ("test", "dual") else "Custom_Signed.apk"))
@@ -664,6 +738,27 @@ def tests():
                 (p / "a.txt").write_text("two")
                 (p / "b.txt").write_text("new")
                 self.assertEqual(inventory_delta(first, inventory(p)), {"added": ["b.txt"], "removed": [], "modified": ["a.txt"]})
+        def test_project_root_search(self):
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                (root / "docs").mkdir()
+                app = root / "nested" / "app"
+                app.mkdir(parents=True)
+                (app / "settings.gradle").touch()
+                self.assertEqual(find_project(root), app)
+        def test_conflicting_edits(self):
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                p, d = root / "PROJECT", root / "DECODED"
+                p.mkdir()
+                d.mkdir()
+                original = p / "data.json.b64"
+                original.write_bytes(base64.b64encode(b"{}"))
+                records, _ = scan(p, d)
+                (d / records[0]["editable"]).write_bytes(b'{"a":1}')
+                original.write_bytes(base64.b64encode(b'{"b":2}'))
+                with self.assertRaises(core.NexError):
+                    apply_changes(root, p, {"files": records})
         def test_traversal(self):
             with tempfile.TemporaryDirectory() as td:
                 with self.assertRaises(core.NexError):
@@ -678,6 +773,8 @@ def main():
     parser.add_argument("--signing", choices=["original", "debug", "test", "custom", "unsigned", "dual"])
     parser.add_argument("--keystore")
     parser.add_argument("--alias")
+    parser.add_argument("--signing-env", action="store_true", help="Use explicitly provided NEXCORE_KS_PASS and NEXCORE_KEY_PASS; never logged")
+    parser.add_argument("--extra-analysis", action="store_true", help="Optional analysis-only adapters for compiled assets")
     args = parser.parse_args()
     try:
         if args.command == "self-test":
