@@ -1,0 +1,101 @@
+NEXCORE 3.0 | UNIVERSAL REVERSIBLE APK ENGINE
+================================================
+INDONESIA
+1. Instal Python 3.11/3.12 dan Git. Buka CMD:
+   git clone https://github.com/JaGir9/NexCore.git
+   cd NexCore
+   INSTALL.bat
+2. Pasang JDK sesuai proyek (JDK 17 untuk template HTML), Android SDK
+   command-line tools dari https://developer.android.com/studio#command-tools
+   (Android Studio tidak wajib). Ekstrak cmdline-tools/latest di SDK lokal.
+   Atur JAVA_HOME, ANDROID_HOME dan PATH ke bin JDK dan SDK cmdline-tools/latest/bin.
+   Jalankan sdkmanager --licenses lalu:
+   sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+   Gunakan versi SDK/JDK sesuai proyek. Gradle wrapper atau Gradle diperlukan.
+   Pasang JADX dari https://github.com/skylot/jadx/releases
+   Apktool dari https://apktool.org/docs/install/
+   7-Zip dari https://www.7-zip.org/
+   Tambahkan launcher alat ke PATH. Jalankan START_V3.bat doctor.
+   Flutter/Buildozer hanya jika diperlukan; Buildozer membutuhkan Linux.
+3. Jalankan START_V3.bat, pilih 01, masukkan path APK/folder/ZIP/RAR/NXC.
+   Konfirmasi hanya untuk proyek milik sendiri atau berizin. Untuk RAR/7z,
+   gunakan lingkungan terisolasi jika asal file belum dipercaya.
+   Output di %USERPROFILE%\.nexcore\output (atau NEXCORE_HOME).
+4. Buka workspace yang dicetak. Edit PROJECT (Smali, res, assets atau
+   source proyek asli) dan DECODED (file encoding yang dipetakan).
+   ANALYSIS_ONLY berisi Java hasil JADX; perubahan di sana tidak dikompilasi.
+   RECOVERY_MAP.json dan REPORTS/RECOVERY_HISTORY.txt jangan diubah.
+5. Jalankan START_V3.bat, pilih 02, masukkan path workspace yang sama.
+   Pilih signing:
+   original = konfigurasi signing proyek atau keystore sah; bila APK
+   pembanding tersedia, cocokkan fingerprint sertifikat.
+   test = kunci tes lokal, buat sekali dengan password sendiri.
+   custom = keystore pilihan sendiri; masukkan alias bila diperlukan.
+   unsigned = untuk pelanggan, tidak bisa dipasang.
+   dual = test signed + unsigned dari build yang sama.
+   debug = varian debug Gradle/Flutter/Buildozer; bukan proyek Apktool.
+   Untuk original/custom, alat signing dapat meminta password.
+   Proyek Gradle yang sudah menghasilkan APK signed perlu konfigurasi
+   unsigned release tersendiri untuk mode dual/unsigned/test/custom.
+6. Kirim APK signed ke HP, instal dan tes satu per satu. Untuk tanda tangan
+   berbeda, jangan menimpa aplikasi produksi; gunakan HP khusus testing.
+   Serahkan unsigned APK ke klien agar ditandatangani sendiri.
+   Uji kembali setelah signing produksi. Jangan mengunggah keystore,
+   password, proyek pelanggan, atau laporan privat ke repo public.
+7. Perbaiki PROJECT/DECODED jika ada masalah, ulangi tahap 02.
+8. CLI alternatif:
+   START_V3.bat recover "D:\Client\App.apk"
+   START_V3.bat rebuild "D:\workspace" --signing dual
+   START_V3.bat doctor
+   START_V3.bat self-test
+   START.bat (60 fitur lama).
+   UPDATE.bat untuk git clone; jangan simpan proyek pelanggan di repo.
+
+BATASAN:
+Codec otomatis konservatif: aset standalone dengan ekstensi .b64/.base64,
+.b32/.hex/.b85/.a85/.gz/.bz2/.xz/.zlib dan lapisan bersarang yang dapat
+dikenali melalui ekstensi/magic. Contoh config.json.hex.gz.b64.
+Hanya teks UTF-8 yang dikenali dipetakan ke DECODED. Encoding nonkanonik,
+format tidak dikenal, enkripsi tanpa kunci, kode dalam string, native
+binary dan Java hasil decompile tidak dijamin dapat dipulihkan.
+File asli tidak diubah. Kompresi ulang bukan jaminan byte-identik.
+Server tidak ditulis ulang; konfigurasi server/sertifikat harus sah.
+Tool eksternal belum otomatis dipasang; instal awal mungkin perlu internet.
+Build, signing, kompatibilitas dan fungsi aplikasi wajib diuji.
+Tidak ada jaminan pemulihan source asli atau seluruh jenis APK.
+
+ENGLISH
+1. Install Python 3.11/3.12 and Git; clone this repository, cd NexCore,
+   run INSTALL.bat. It installs Python dependencies and runs self-tests.
+2. Install a project-compatible JDK, Android SDK command-line tools
+   (Android Studio not required), Gradle/Gradle wrapper, JADX, Apktool,
+   and 7-Zip. Use the official links and SDK commands in the Indonesian
+   section above. Set JAVA_HOME, ANDROID_HOME and PATH. Run doctor.
+3. Run START_V3.bat, select 01, enter an APK, project folder or archive.
+   Only process authorized projects; isolate untrusted inputs.
+   The workspace path is printed (default ~/.nexcore/output).
+4. Edit PROJECT for buildable files and DECODED for mapped text assets.
+   ANALYSIS_ONLY contains reconstructed Java, not build input.
+   Keep RECOVERY_MAP.json and REPORTS/RECOVERY_HISTORY.txt intact.
+5. Run START_V3.bat again, select 02, enter the workspace path.
+   Choose original (authorized configured key; compare baseline certificate
+   if available), test (local testing key), custom (your keystore),
+   unsigned (not installable), dual (test-signed plus unsigned), or debug
+   (Gradle/Flutter/Buildozer only). Signing tools prompt for passwords.
+   Already-signed release builds require an unsigned release configuration
+   for dual, unsigned, test or custom signing.
+6. Transfer signed APK to a test phone and manually test all features.
+   Do not overwrite production apps with a different signer. Deliver
+   unsigned release to the client for their own signing; retest final APK.
+7. Repeat stage 02 after edits. Keep original backup and mapping intact.
+8. Use START.bat for the original 60 actions, UPDATE.bat for Git updates.
+   CLI examples are in the Indonesian section.
+
+LIMITATIONS:
+Conservative reversible codecs for explicitly named standalone UTF-8
+assets, with bounded recursion. Unknown formats and noncanonical text
+encoding are preserved, not guessed. Decompilation is not original source
+recovery. Native, packed and encrypted code requires appropriate tools and
+authorized keys. A successful build/signature check is not runtime testing.
+External tool installation is manual; offline builds need cached dependencies.
+Never commit client files or private signing credentials to this public repo.
