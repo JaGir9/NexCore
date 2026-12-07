@@ -84,7 +84,10 @@ def decode_layer(data, kind):
     elif kind == "bzip2":
         return bounded(bz2.BZ2File(io.BytesIO(data)))
     elif kind in ("xz", "lzma"):
-        return bounded(lzma.LZMAFile(io.BytesIO(data)))
+        obj = lzma.LZMADecompressor(format=lzma.FORMAT_AUTO, memlimit=128*1024*1024)
+        result = obj.decompress(data, max_length=LIMIT + 1)
+        if not obj.eof or obj.unused_data:
+            stop("Invalid, oversized or concatenated LZMA stream")
     elif kind == "zlib":
         obj = zlib.decompressobj()
         result = obj.decompress(data, LIMIT + 1)
@@ -431,7 +434,7 @@ def supplementary_analysis(project, target, reports):
 def signer_fingerprints(p):
     proc = subprocess.run([core.tool("apksigner"), "verify", "--print-certs", str(p)],
                           capture_output=True, text=True, check=True)
-    return sorted(re.findall(r"certificate SHA-256 digest:\s*([0-9a-fA-F]+)", proc.stdout))
+    return sorted(x.lower() for x in re.findall(r"(?m)^Signer #\d+ certificate SHA-256 digest:\s*([0-9a-fA-F]{64})", proc.stdout))
 
 def recover(p, args):
     core.trusted(args.trusted)
@@ -527,6 +530,20 @@ def apply_changes(ws, stage, mapping):
         data = edited.read_bytes()
         if sha(data) == item["decoded_sha256"]:
             continue
+        # Validate common editable formats without executing the source.
+        ext = item.get("terminal_format", edited.suffix.lower())
+        try:
+            text = data.decode("utf-8")
+            if ext == ".json":
+                json.loads(text)
+            elif ext == ".xml":
+                if "<!DOCTYPE" in text.upper() or "<!ENTITY" in text.upper():
+                    stop("DTD/entity declaration requires manual review")
+                ET.fromstring(text)
+            elif ext == ".py":
+                ast.parse(text)
+        except (ValueError, SyntaxError, ET.ParseError, RecursionError):
+            stop("Edited decoded file has invalid syntax: " + item["editable"])
         if core.digest(target) != item["original_sha256"]:
             stop("Conflicting edits in PROJECT and DECODED: " + item["original"])
         encoded = restore(data, item["layers"])
@@ -582,7 +599,16 @@ def build(ws, args):
         if current != mapping.get("analysis_hashes", {}):
             stop("ANALYSIS_ONLY changed: edit buildable PROJECT or mapped DECODED files instead")
     out = core.new_output(ws.name + "-build", ws)
-    mode = args.signing or input("Signing / TTD [original/test/custom/unsigned/dual/debug]: ").strip().lower()
+    mode = args.signing or input("Signing / TTD [auto/original/test/custom/unsigned/dual/debug] (auto): ").strip().lower() or "auto"
+    if mode == "auto":
+        candidate_count = len(key_candidates(ws / "PROJECT"))
+        expected_cert = mapping.get("original_certificates", [])
+        if expected_cert and (args.keystore or candidate_count == 1):
+            print("Original signing candidate found; final certificate must match. Password may be required.")
+            mode = "original"
+        else:
+            print("No uniquely identified original key. Choose an alternative explicitly.")
+            mode = input("Signing / TTD [original/test/custom/unsigned/dual/debug]: ").strip().lower()
     baseline = getattr(args, "baseline", False)
     before = mapping.get("project_inventory")
     current = inventory(ws / "PROJECT")
@@ -651,7 +677,7 @@ def build(ws, args):
                     stop("Original certificate mismatch")
             elif mode != "debug":
                 stop("Project produced signed APK; configure an unsigned release build first")
-            dest = out / ("Original_Signed.apk" if mode == "original" else "Debug.apk")
+            dest = out / ("Original_Signed.apk" if mode == "original" and expected else "Project_Signed.apk" if mode == "original" else "Debug.apk")
             shutil.copy2(raw, dest)
         else:
             aligned = Path(td) / "aligned.apk"
@@ -759,6 +785,19 @@ def tests():
                 original.write_bytes(base64.b64encode(b'{"b":2}'))
                 with self.assertRaises(core.NexError):
                     apply_changes(root, p, {"files": records})
+        def test_invalid_json_edit(self):
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                p, d = root / "PROJECT", root / "DECODED"
+                p.mkdir()
+                d.mkdir()
+                original = p / "data.json.b64"
+                original.write_bytes(base64.b64encode(b"{}"))
+                records, _ = scan(p, d)
+                (d / records[0]["editable"]).write_bytes(b'{"broken":')
+                with self.assertRaises(core.NexError):
+                    apply_changes(root, p, {"files": records})
+                self.assertEqual(original.read_bytes(), base64.b64encode(b"{}"))
         def test_traversal(self):
             with tempfile.TemporaryDirectory() as td:
                 with self.assertRaises(core.NexError):
@@ -770,7 +809,7 @@ def main():
     parser.add_argument("command", nargs="?", choices=["recover", "rebuild", "baseline", "doctor", "self-test", "legacy"])
     parser.add_argument("path", nargs="?")
     parser.add_argument("--trusted", action="store_true")
-    parser.add_argument("--signing", choices=["original", "debug", "test", "custom", "unsigned", "dual"])
+    parser.add_argument("--signing", choices=["auto", "original", "debug", "test", "custom", "unsigned", "dual"])
     parser.add_argument("--keystore")
     parser.add_argument("--alias")
     parser.add_argument("--signing-env", action="store_true", help="Use explicitly provided NEXCORE_KS_PASS and NEXCORE_KEY_PASS; never logged")
