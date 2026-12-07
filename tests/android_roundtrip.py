@@ -117,9 +117,9 @@ public class MainActivity extends android.app.Activity {
             result = json.loads((custom.parent / "SIGNATURE_COMPATIBILITY.txt").read_text(encoding="utf-8"))
             assert result["outputs"][custom.name] == "DIFFERENT"
             assert result["server_acceptance"] == "NOT_TESTED"
-            # An intentional endpoint edit is stopped in strict mode; no traffic.
+            # An intentional endpoint edit is stopped by default; no traffic.
             (ws / "DECODED/assets/network.bin.decoded.json").write_bytes(b'{"endpoint":"https://changed.example.invalid/v2"}')
-            failed = subprocess.run([sys.executable, str(CLI), "rebuild", str(ws), "--trusted", "--signing", "unsigned", "--strict-network"], env=env)
+            failed = subprocess.run([sys.executable, str(CLI), "rebuild", str(ws), "--trusted", "--signing", "unsigned"], env=env)
             assert failed.returncode != 0
             blocked = latest(output, "*-build-*")
             assert not list(blocked.glob("*.apk"))
