@@ -1,4 +1,12 @@
 # Changelog
+## 3.1.0
+- Conservative content-based layered decoding, expanded reversible codecs and resource budgets.
+- File inventory, change reports, baseline rebuild, syntax checks and mapped asset verification.
+- Optional compiled-format analysis adapters, project discovery and TAR adapter.
+- Auto signing candidate selection with certificate checks; explicit credential environment option.
+- Windows installer assistant, V3.1 default launcher and bilingual guide.
+- Synthetic APK round-trip CI fixture; check Actions for results. Runtime testing and universal original-source recovery are not guaranteed.
+
 ## 2.0.0
 - Expanded 35 menu actions to 60.
 - Added AES ZIP, 7-Zip/RAR, OpenPGP, age, Fernet, restricted OpenSSL CBC recovery, password-protected PDF and OOXML adapters.
