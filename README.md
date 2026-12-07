@@ -1,29 +1,43 @@
-# NexCore 3.0.0 — Reversible APK Engineering (development)
+# NexCore 3.1.0 — Professional Reversible APK Engineering
 
-Two-stage local CLI for authorized Android project recovery and rebuild.
-**Indonesia / English:** [Complete installation and usage guide](docs/V3_GUIDE_ID_EN.txt).
+Authorized local Android recovery and rebuild workspace, with conservative
+reversible codecs, inventory, baseline build and signing checks.
+**[Panduan Indonesia / English](docs/V31_GUIDE_ID_EN.txt)**
 
-Windows: install Python 3.11/3.12, run INSTALL.bat, install external tools as
-described in the guide, then START_V3.bat. Menu 01 recovers a workspace;
-edit PROJECT and mapped DECODED files; menu 02 rebuilds and signs.
-No Android Studio or emulator required. External build tools and compatible
-dependencies are required. No promise of universal original-source recovery.
-The repository is public: never commit client files or credentials.
+## Windows quick start
+```bat
+git clone -b nexcore-v3.1 https://github.com/JaGir9/NexCore.git
+cd NexCore
+INSTALL.bat
+START.bat doctor
+START.bat
+```
+Menu 01 recovery; menu 06 baseline (before edits); edit PROJECT / DECODED;
+menu 02 rebuild; menu 05 legacy tools. ANALYSIS_ONLY is not build input.
+Use `START.bat rebuild "workspace" --signing dual` for compatible unsigned
+release builds. Signed APK can be tested on a phone; unsigned APK cannot.
 
-Development status: new workflow is not yet independently verified end-to-end.
-JADX output is analysis-only. Automatic codecs are deliberately conservative.
-See the guide for supported formats, signing choices and limitations.
-The existing V2 CLI and all 60 actions remain available via START.bat.
+Installer offers selected optional tools; Android CLI and Apktool still
+require configuration. No Android Studio required. Project-compatible
+dependencies needed; offline only after installation and caching.
 
+New: content-validated opaque assets, 24-layer bounded codec recovery,
+file inventory and change checks, project discovery, optional binary
+analysis, baseline rebuild, package/asset verification and certificate
+matching. Static Android fixture CI is provided; see Actions for status.
+No universal recovery of original code, no password bypass, no guarantee
+of runtime behavior. Never commit client files or keys to this public repo.
+
+## Legacy V2 (60 tools)
+Run START.bat legacy or choose menu 05. Original docs remain below.
 ---
-
 # NexCore 2.0.0 — Universal Offline Edition
 
 Python CLI with 60 menu actions for individual files, folders, batch processing, authenticated NXC archives, common encrypted formats, Android builds and source analysis.
 
 ## Quick start Windows
 Install Python 3.11/3.12. Clone this repository or download ZIP.
-Run setup.bat in CMD, then START.bat. UPDATE.bat updates a Git clone.
+Run setup.bat in CMD, then START.bat legacy. UPDATE.bat updates a Git clone.
 External Android and decompiler tools are optional and installed separately.
 
 ## Documentation (Indonesian TXT)
