@@ -248,9 +248,10 @@ def recover(p, args):
         else:
             stop("No supported Android project or APK; use legacy tools for standalone analysis")
     rec, warn = scan(project, edit)
+    analysis_hashes = {x.relative_to(ws / "ANALYSIS_ONLY").as_posix(): core.digest(x) for x in files(ws / "ANALYSIS_ONLY")} if (ws / "ANALYSIS_ONLY").is_dir() else {}
     warnings += warn
     mapping = {"schema": SCHEMA, "kind": kind, "original_certificates": certs,
-               "files": rec, "warnings": warnings}
+               "files": rec, "warnings": warnings, "analysis_hashes": analysis_hashes}
     (ws / "RECOVERY_MAP.json").write_text(json.dumps(mapping, indent=2), encoding="utf-8")
     lines = ["NEXCORE 3 RECOVERY / RIWAYAT PEMULIHAN", "Project type: " + kind,
              "Edit PROJECT/ for buildable files; DECODED/ for mapped codec assets.",
@@ -300,7 +301,8 @@ def sign(p, out, key, alias=None):
     if alias:
         cmd += ["--ks-key-alias", alias]
     core.run(cmd + [p])
-    signer_fingerprints(out)
+    if not signer_fingerprints(out):
+        stop("No signer fingerprint reported")
     return out
 
 def test_key():
@@ -318,6 +320,11 @@ def build(ws, args):
     mapping = json.loads((ws / "RECOVERY_MAP.json").read_text(encoding="utf-8"))
     if mapping.get("schema") != SCHEMA or not isinstance(mapping.get("files"), list):
         stop("Unsupported workspace schema")
+    analysis = ws / "ANALYSIS_ONLY"
+    if analysis.is_dir():
+        current = {x.relative_to(analysis).as_posix(): core.digest(x) for x in files(analysis)}
+        if current != mapping.get("analysis_hashes", {}):
+            stop("ANALYSIS_ONLY changed: edit buildable PROJECT or mapped DECODED files instead")
     out = core.new_output(ws.name + "-build", ws)
     mode = args.signing or input("Signing / TTD [original/test/custom/unsigned/dual/debug]: ").strip().lower()
     if mode not in ("original", "test", "custom", "unsigned", "dual", "debug"):
