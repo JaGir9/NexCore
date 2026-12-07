@@ -1,0 +1,172 @@
+NEXCORE 3.1.0 | PROFESSIONAL REVERSIBLE APK ENGINE
+===================================================
+INDONESIA
+1. Instalasi Windows (tidak perlu Android Studio atau emulator)
+   Instal Python 3.11 atau 3.12 dari https://www.python.org/downloads/
+   dan aktifkan PATH. Instal Git bila ingin update melalui git.
+   git clone -b nexcore-v3.1 https://github.com/JaGir9/NexCore.git
+   cd NexCore
+   INSTALL.bat
+   Alternatif: download ZIP branch nexcore-v3.1, ekstrak, buka CMD.
+   INSTALL memasang dependensi Python dan menjalankan self-test.
+   INSTALL_TOOLS.bat opsional menawarkan JDK 17, 7-Zip, JADX via WinGet
+   dan SDK platform/build tools melalui sdkmanager jika sudah tersedia.
+   Tidak mengganti instalasi yang telah terdeteksi atau menerima lisensi
+   secara diam-diam. Buka CMD baru agar PATH diperbarui.
+
+2. Toolchain Android
+   Gunakan JDK/Gradle/SDK sesuai kebutuhan proyek. Untuk fixture/API 35,
+   JDK 17 dan Build Tools 35.0.0 adalah konfigurasi contoh.
+   Android CLI: https://developer.android.com/studio#command-tools
+   Ekstrak paket sehingga file SDK/cmdline-tools/latest/bin/sdkmanager.bat
+   ada. Tambahkan lokasi SDK sebagai ANDROID_HOME, dan masukkan bin JDK,
+   cmdline-tools/latest/bin dan platform-tools ke PATH Windows.
+   Contoh CMD sesi saat ini (ganti lokasi sesuai komputer):
+     set "ANDROID_HOME=D:\Android\Sdk"
+     set "PATH=%ANDROID_HOME%\cmdline-tools\latest\bin;%ANDROID_HOME%\platform-tools;%PATH%"
+     sdkmanager --licenses
+     sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+   Apktool: https://apktool.org/docs/install/
+   Instal wrapper dan JAR sesuai panduan resmi, tambahkan ke PATH.
+   JADX: https://github.com/skylot/jadx/releases
+   Gradle: https://gradle.org/releases/ (utamakan wrapper proyek).
+   Java: https://adoptium.net/ ; 7-Zip: https://www.7-zip.org/
+   Python bytecode opsional: uncompyle6/decompyle3 sesuai versi bytecode.
+   WABT wasm2wat dan objdump opsional untuk analisis binary.
+   Flutter/Buildozer/NDK hanya jika dibutuhkan proyek; Buildozer di Linux.
+   START.bat doctor
+   START.bat self-test
+   NOT FOUND berarti tool belum siap; jangan lanjut fitur yang memerlukannya.
+   Offline hanya jika semua tool dan dependensi sudah tersedia/cache.
+
+3. Tahap 01 — Recovery
+   START.bat
+   Pilih 01, masukkan lokasi APK, ZIP, RAR, 7Z, TAR, NXC atau folder proyek.
+   Contoh: D:\Client\Application.apk
+   Path relatif juga didukung, termasuk drag/drop ke CMD.
+   Konfirmasi izin; gunakan workspace/VM terisolasi untuk input asing.
+   CLI: START.bat recover "D:\Client\Application.apk"
+   Opsi tambahan: --extra-analysis untuk analisis JAR/CLASS/DEX/PYC/SO/WASM.
+   Hasil default: %USERPROFILE%\.nexcore\output\...-workspace-...
+   Lokasi bisa diatur lewat NEXCORE_HOME sebelum menjalankan.
+   Folder ORIGINAL berisi backup; jangan ubah.
+   PROJECT berisi source asli atau proyek Apktool yang dibangun kembali.
+   DECODED berisi aset teks yang dipetakan ke lokasi asli.
+   ANALYSIS_ONLY berisi Java hasil JADX dan analisis tambahan, bukan input
+   kompilasi. Mengedit file di folder ini menyebabkan build ditolak.
+   REPORTS/RECOVERY_HISTORY.txt menjelaskan decode dan urutan restore.
+   REPORTS/FILE_INVENTORY.txt mencatat path, format, ukuran, SHA-256.
+   RECOVERY_MAP.json menyimpan lapisan encoding, hash, dan pemetaan.
+   Jangan ubah file pemetaan secara manual.
+
+4. Baseline sebelum edit
+   Pilih 06 atau:
+     START.bat baseline "D:\path\workspace"
+   Membangun proyek tanpa perubahan, default unsigned. Hasil berhasil
+   dicatat dalam REPORTS/BASELINE_RESULT.txt. Jika proyek Gradle selalu
+   signed, buat varian unsigned yang sah atau gunakan --signing original.
+   Baseline bukan pengujian runtime. APK unsigned tidak bisa dipasang.
+
+5. Edit dan Tahap 02
+   Edit PROJECT (Smali, XML, assets atau source proyek asli) / DECODED.
+   Jangan mengedit file yang sama di kedua folder; konflik ditolak.
+   Konfigurasi server tidak diubah otomatis. Gunakan server tes resmi.
+   Pilih 02 atau:
+     START.bat rebuild "D:\path\workspace" --signing dual
+   Mode signing:
+   auto: pilih original hanya jika fingerprint pembanding tersedia dan
+         kandidat keystore tunggal atau path keystore diberikan; bila
+         tidak, tampilkan pilihan. Password masih mungkin diperlukan.
+   original: gunakan konfigurasi signing proyek atau keystore sah.
+             Jika APK pembanding ada, fingerprint harus cocok.
+             Jika proyek sudah signed tanpa pembanding, hasil diberi
+             nama Project_Signed.apk (bukan klaim signer asli).
+   debug: varian debug proyek Gradle/Flutter/Buildozer yang mendukung.
+   test: buat keystore tes lokal sekali, gunakan password sendiri.
+   custom: gunakan keystore yang Anda pilih.
+   unsigned: APK produksi tanpa tanda tangan, untuk pelanggan.
+   dual: test signed dan unsigned dari satu build (butuh output unsigned).
+   Contoh manual: START.bat rebuild "D:\path\workspace" --signing custom --keystore "D:\keys\test.jks" --alias test
+   Password diminta oleh alat signing. Opsi --signing-env hanya memakai
+   variabel NEXCORE_KS_PASS dan NEXCORE_KEY_PASS yang disiapkan secara sah;
+   jangan simpan password dalam command history, Git atau file log.
+   Gradle yang selalu menghasilkan APK signed perlu konfigurasi release
+   unsigned untuk dual/unsigned/test/custom. Jangan mengganti signing
+   production diam-diam. Split APK atau beberapa APK perlu pilihan manual.
+
+6. Hasil, testing dan update
+   Buka lokasi OUTPUT yang dicetak; BUILD_REPORT.txt, CHANGE_REPORT.json,
+   SHA256.txt, build.log menyertai hasil. Cek package identity dan signature.
+   Aset yang dipetakan dan diubah pada jalur Apktool diperiksa dalam ZIP APK.
+   Kirim APK signed ke HP khusus testing dan uji fitur satu per satu.
+   Jika bug ditemukan, edit workspace dan ulangi tahap 02, bukan tahap 01.
+   Berikan unsigned release kepada pelanggan agar signing resmi dilakukan
+   sendiri. Sertifikat berbeda tidak bisa menimpa app produksi normal.
+   Uji ulang APK produksi; autentikasi server dapat bergantung sertifikat.
+   Menu 05 / START.bat legacy membuka 60 fitur V2.
+   UPDATE.bat hanya untuk git clone branch yang sedang aktif.
+
+7. Cakupan dan batasan
+   Codec otomatis: Base64, Base32, Base85, ASCII85, Base64URL, HEX
+   (kanonik lower/upper), URL encoding kanonik, GZIP, ZLIB, BZIP2, XZ,
+   LZMA. Deteksi konten konservatif pada file opaque (.bin/.dat/.blob/
+   .enc/.raw/.payload atau tanpa ekstensi), jika berakhir pada teks
+   terstruktur yang dikenali (JSON/XML atau pola source). Nama eksplisit
+   untuk format yang tidak bisa diidentifikasi secara unik.
+   Contoh: data.json.hex.gz.b64 atau file opaque dengan chain dikenali.
+   Batas 24 lapisan, 32 MiB per lapisan, 256 MiB total decoded workspace,
+   50.000 file; chain ambigu, nonkanonik, unknown dan oversized dipertahankan.
+   Hash tidak dapat dibalik; enkripsi sungguhan memerlukan kunci sah.
+   Kompresi ulang tidak dijamin identik secara biner. File tidak diubah
+   tetap memakai data asli sejauh jalur build mendukungnya.
+   Java hasil decompile, Kotlin/Dart/native binary tidak otomatis menjadi
+   proyek source asli. Edit Smali/resource atau source asli yang valid.
+   Native/PE/WASM/bytecode dapat diinventarisasi; analisis tambahan tidak
+   berarti source asli pulih. Tidak ada pembukaan password atau bypass.
+   Build sukses dan signature valid bukan jaminan semua fitur berfungsi.
+   Jangan memasukkan proyek, keystore atau kredensial pelanggan ke repo
+   public. Build mengeksekusi skrip proyek, gunakan hanya proyek berizin.
+
+ENGLISH
+1. Install Python 3.11/3.12, optional Git; clone branch nexcore-v3.1
+   or download its ZIP. Run INSTALL.bat, then optional INSTALL_TOOLS.bat.
+   The assistant offers JDK 17, 7-Zip and JADX via WinGet; Android SDK
+   packages via an already installed sdkmanager. Restart CMD afterward.
+   Android command-line tools and Apktool still require setup; use
+   official links and commands in the Indonesian section. Select
+   project-compatible JDK/Gradle/SDK rather than blindly using latest.
+   Run START.bat doctor and START.bat self-test before processing.
+2. Start START.bat, select 01, provide an authorized APK, ZIP/RAR/7Z/TAR,
+   NXC or source folder path. Use isolated environments for untrusted
+   inputs. Optional --extra-analysis invokes local analysis-only tools.
+   The workspace contains ORIGINAL, PROJECT, DECODED, ANALYSIS_ONLY,
+   REPORTS and RECOVERY_MAP.json. Do not alter original or mapping files.
+3. Run menu 06 (baseline) before editing, or START.bat baseline "workspace".
+   A successful unsigned baseline is a static build check, not a
+   runtime test. Use a compatible signing variant if project requires it.
+4. Edit buildable PROJECT files (Smali/resources/source) or mapped
+   DECODED files, not ANALYSIS_ONLY. Conflicting edits are rejected.
+   Reopen START.bat, select 02, provide the same workspace path.
+   Sign modes: auto (verified reference + unique candidate, else prompt),
+   original, debug, test, custom, unsigned, dual. See Indonesian section
+   for precise conditions and CLI examples. Passwords are not logged;
+   explicit --signing-env uses environment variables supplied by owner.
+5. Inspect BUILD_REPORT, CHANGE_REPORT and SHA256. Transfer signed APK
+   to a test phone and manually test each feature. Edit and rebuild again
+   without repeating recovery. Give unsigned release to client for their
+   own production signing. Retest final APK with the correct signer.
+   Original server configuration is not rewritten. Never bypass server
+   authorization or commit customer credentials to the public repository.
+6. Codec support is conservative: canonical named encodings plus
+   content-validated opaque assets. Bounded 24-layer/32 MiB per-layer
+   processing, 256 MiB decoded workspace and 50,000 file inventory.
+   Unsupported and ambiguous data is preserved. Reversible encodings
+   can be restored; hashes and lost compiler information cannot.
+   Decompilation is not exact source recovery; analysis-only edits
+   are never silently built. APK verification does not prove runtime
+   behavior. All external dependencies must be cached for offline use.
+7. Menu 05 / START.bat legacy provides the original 60 actions.
+   The automated Android fixture in tests/android_roundtrip.py verifies
+   static recovery, baseline, asset edit, Smali edit and signature where
+   the CI toolchain succeeds. It does not install or launch on a phone.
+   Check the latest GitHub Actions result before production use.
