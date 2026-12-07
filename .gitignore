@@ -17,3 +17,18 @@ output/
 keys/
 .gradle/
 build/
+
+# Local client files, workspaces and credentials
+/INPUT/
+/PROJECTS/
+/OUTPUT/
+/BACKUP/
+/LOGS/
+/CACHE/
+/TOOLS/
+*.pfx
+keystore.properties
+*-workspace-*/
+*-build-*/
+NETWORK_BASELINE.json
+RECOVERY_MAP.json
