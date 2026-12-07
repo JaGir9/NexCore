@@ -859,11 +859,105 @@ def tests():
                 with self.assertRaises(core.NexError):
                     apply_changes(root, p, {"files": records})
                 self.assertEqual(original.read_bytes(), base64.b64encode(b"{}"))
+        def test_simple_name_selection(self):
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                inputs = root / "INPUT"
+                inputs.mkdir()
+                app = inputs / "Demo.apk"
+                app.write_bytes(b"fixture")
+                self.assertEqual(select_path("demo", False, root, root / "out"), app.resolve())
+                (root / "Demo.zip").write_bytes(b"fixture")
+                with self.assertRaises(core.NexError):
+                    select_path("demo", False, root, root / "out")
+        def test_workspace_selection(self):
+            with tempfile.TemporaryDirectory() as td:
+                root = Path(td)
+                output = root / "out"
+                p = output / "demo-workspace-123"
+                (p / "PROJECT").mkdir(parents=True)
+                (p / "RECOVERY_MAP.json").write_text("{}")
+                self.assertEqual(select_path("demo", True, root, output), p.resolve())
         def test_traversal(self):
             with tempfile.TemporaryDirectory() as td:
                 with self.assertRaises(core.NexError):
                     within(Path(td), "../escape")
-    return unittest.TextTestRunner(verbosity=2).run(unittest.defaultTestLoader.loadTestsFromTestCase(CodecTests)).wasSuccessful()
+    suite = unittest.TestSuite([unittest.defaultTestLoader.loadTestsFromTestCase(CodecTests)])
+    from tests import test_network
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_network))
+    return unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful()
+
+def candidate_inputs(workspace, base=None, output=None):
+    base = Path(base or Path(__file__).resolve().parent)
+    output = Path(output or core.OUTPUT)
+    roots = [output, base / "PROJECTS", base] if workspace else [base / "INPUT", base]
+    candidates = {}
+    excluded = {".git", ".venv", "docs", "tests", "input", "projects", "output",
+                "tools", "backup", "logs", "cache", "__pycache__"}
+    accepted = {"apk", "zip", "encrypted-zip", "rar", "7z", "tar", "nxc",
+                "gradle", "flutter", "android-subproject", "buildozer", "web", "apktool-project"}
+    for root in roots:
+        if not root.is_dir() or root.is_symlink():
+            continue
+        for p in sorted(root.iterdir(), key=lambda x: x.name.casefold()):
+            if p.is_symlink() or p.name.startswith(".") or p.name.lower() in excluded:
+                continue
+            if len(candidates) >= 500:
+                stop("Too many input candidates; provide a specific path")
+            if workspace:
+                ok = p.is_dir() and (p / "RECOVERY_MAP.json").is_file() and (p / "PROJECT").is_dir()
+            elif p.is_dir():
+                # Allow an explicitly placed source folder even if project root
+                # is nested. Recovery will require a unique supported root.
+                ok = root == base / "INPUT" or core.detect(p) in accepted
+            elif p.is_file():
+                ok = p.suffix.lower() in (".apk", ".zip", ".rar", ".7z", ".tar", ".nxc", ".html", ".htm", ".tgz") or (root == base / "INPUT" and core.detect(p) in accepted)
+            else:
+                ok = False
+            if ok:
+                candidates[str(p.resolve())] = p.resolve()
+    return sorted(candidates.values(), key=lambda p: (p.name.casefold(), str(p).casefold()))
+
+def select_path(value, workspace=False, base=None, output=None):
+    token = value.strip().strip('"')
+    # Direct explicit paths are accepted, including existing relative folders.
+    # For simple names, detect ambiguity across search roots first.
+    typed = Path(token).expanduser()
+    simple = token and not typed.is_absolute() and "/" not in token and "\\" not in token
+    candidates = candidate_inputs(workspace, base, output)
+    def matches(p):
+        key = token.casefold()
+        return p.name.casefold() == key or (p.is_file() and p.stem.casefold() == key) or (
+            workspace and p.name.casefold().startswith(key + "-workspace-"))
+    found = [p for p in candidates if simple and matches(p)]
+    if simple and typed.exists() and not typed.is_symlink():
+        direct = typed.resolve()
+        if direct not in found and (not workspace or (direct / "RECOVERY_MAP.json").is_file()):
+            found.append(direct)
+    if len(found) == 1:
+        return core.source(str(found[0]))
+    if len(found) > 1:
+        stop("Ambiguous name; select number from menu or supply explicit path")
+    if token:
+        p = core.source(token)
+        if workspace and not (p / "RECOVERY_MAP.json").is_file():
+            stop("Not a recovery workspace")
+        return p
+    stop("Select a file or workspace")
+
+def prompt_path(workspace=False):
+    candidates = candidate_inputs(workspace)
+    if candidates:
+        print("\nAVAILABLE WORKSPACES / PROYEK:" if workspace else "\nAVAILABLE INPUT / FILE:")
+        for i, p in enumerate(candidates, 1):
+            print(f"{i:03d}. {p.name} [{p.parent}]")
+    token = input("Number, name or path / Nomor, nama atau lokasi: ").strip()
+    if token.isdecimal() and candidates:
+        i = int(token)
+        if 1 <= i <= len(candidates):
+            return candidates[i-1]
+        stop("Selection out of range")
+    return select_path(token, workspace)
 
 def main():
     parser = argparse.ArgumentParser(description="NexCore 3 reversible workspace")
@@ -886,7 +980,7 @@ def main():
         if args.command == "legacy":
             return subprocess.call([os.sys.executable, str(Path(__file__).with_name("NexCore.py"))])
         if args.command:
-            p = core.source(args.path or input("Input path / Lokasi file: "))
+            p = select_path(args.path, args.command != "recover") if args.path else prompt_path(args.command != "recover")
             if args.command == "baseline":
                 args.baseline = True
                 args.signing = args.signing or "unsigned"
@@ -906,7 +1000,7 @@ def main():
                 if choice == "00":
                     return 0
                 if choice in ("01", "02", "06"):
-                    p = core.source(input("Input path / Lokasi file: "))
+                    p = prompt_path(choice != "01")
                     args.baseline = choice == "06"
                     if args.baseline:
                         args.signing = "unsigned"
