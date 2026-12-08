@@ -1,3 +1,28 @@
+# NexCore 3.3.0 — Recovery, Hybrid Rebuild & Defensive Audit
+
+Initial implementation of V3.3, preserving V3.2 and the 60 legacy actions.
+
+- [Panduan Indonesia / English](docs/V33_GUIDE_ID_EN.txt)
+- Numeric menu: recovery, rebuild, fork workspace, new local WebView source,
+  defensive audit, baseline, backup, new signing key, legacy tools, doctor, tests.
+- Conditional unchanged DEX reuse; byte checks of unedited packaged assets/libs.
+- Bounded redacted static audits before/after rebuilding and on actual final APKs.
+- Explicit independent fork identity, manual package reference edits, custom signing.
+- No secrets exported, no live requests, no authentication or payment bypass.
+- Runtime verification and full framework recovery are not guaranteed.
+
+```bat
+git clone -b nexcore-v3.3 https://github.com/JaGir9/NexCore.git
+cd NexCore
+INSTALL.bat
+START.bat doctor
+START.bat
+```
+
+The existing V3.2 guide and 60-feature documentation remain below.
+
+---
+
 # NexCore 3.2.0 — Professional Network Preservation
 
 **[Indonesia / English V3.2 guide](docs/V32_GUIDE_ID_EN.txt)**

@@ -77,6 +77,8 @@ public class MainActivity extends android.app.Activity {
         run(sys.executable, CLI, "recover", original, "--trusted", env=env)
         ws = latest(output, "original-workspace-*")
         assert (ws / "RECOVERY_MAP.json").is_file()
+        assert (ws / "REPORTS/SECURITY_BEFORE.json").is_file()
+        assert (ws / "REPORTS/SECURITY_WORKSPACE.json").is_file()
         mapping = json.loads((ws / "RECOVERY_MAP.json").read_text(encoding="utf-8"))
         assert mapping["original_apk_network"]["internet"] == online, mapping["original_apk_network"]
         audit = mapping["network_baseline"]
@@ -85,6 +87,9 @@ public class MainActivity extends android.app.Activity {
             assert ["https", "api.example.invalid"] in audit["hosts"]
         run(sys.executable, CLI, "baseline", ws, "--trusted", "--strict-network", env=env)
         assert (ws / "REPORTS/BASELINE_RESULT.txt").is_file()
+        baseline = latest(output, "*-build-*")
+        assert (baseline / "BINARY_PRESERVATION.json").is_file()
+        assert (baseline / "SECURITY_AFTER_Release_Unsigned.json").is_file()
         decoded = ws / "DECODED/assets/opaque.bin.decoded.json"
         assert decoded.read_bytes() == b'{"message":"before"}'
         decoded.write_bytes(b'{"message":"after"}')
@@ -97,6 +102,10 @@ public class MainActivity extends android.app.Activity {
             "--keystore", key, "--alias", "fixture", "--signing-env", "--strict-network", env=env)
         rebuilt = latest(output, "*-build-*") / "Original_Signed.apk"
         run("apksigner", "verify", "--verbose", rebuilt)
+        assert (rebuilt.parent / "SECURITY_AFTER_Original_Signed.json").is_file()
+        assert (rebuilt.parent / "SECURITY_COMPARISON_Original_Signed.json").is_file()
+        report = json.loads((rebuilt.parent / "BINARY_PRESERVATION.json").read_text(encoding="utf-8"))
+        assert "classes.dex" in report["dex_reassembled"], report
         with zipfile.ZipFile(rebuilt) as z:
             assert bytes.fromhex(gzip.decompress(base64.b64decode(z.read("assets/opaque.bin"))).decode("ascii")) == b'{"message":"after"}'
             assert b"UPDATED_MARKER" in z.read("classes.dex")

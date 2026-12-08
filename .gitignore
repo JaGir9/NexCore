@@ -32,3 +32,10 @@ keystore.properties
 *-build-*/
 NETWORK_BASELINE.json
 RECOVERY_MAP.json
+
+# V3.3 local audit, backups and private data
+SECURITY_*.json
+SECURITY_*.txt
+BINARY_PRESERVATION.json
+*-backup-*/
+*-audit-*/

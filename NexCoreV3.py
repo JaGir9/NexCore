@@ -25,8 +25,11 @@ import zlib
 from pathlib import Path
 import NexCore as core
 import NexNetwork as network
+import NexAudit as audit
+import NexHybrid as hybrid
+import NexProduct as product
 
-VERSION = "3.2.0"
+VERSION = "3.3.0"
 LIMIT = 32 * 1024 * 1024
 MAX_DEPTH = 24
 MAX_SCAN = 50000
@@ -478,7 +481,12 @@ def recover(p, args):
         certs, warnings = [], []
         package = None
         apk_network = None
+        apk_security = None
+        apk_reference_sha = None
         if kind == "apk":
+            apk_security = audit.apk(q)
+            apk_reference_sha = core.digest(q)
+            audit.write(reports, "SECURITY_BEFORE", apk_security)
             try:
                 apk_network = network.apk_snapshot(q)
             except (OSError, core.NexError, subprocess.CalledProcessError):
@@ -530,6 +538,9 @@ def recover(p, args):
                "files": rec, "warnings": warnings, "analysis_hashes": analysis_hashes,
                "project_inventory": inventory(project), "original_package": package, "engine_version": VERSION,
                "original_apk_network": apk_network}
+    mapping["apk_security_baseline"] = apk_security
+    mapping["original_apk_sha256"] = apk_reference_sha
+    audit.write(reports, "SECURITY_WORKSPACE", audit.project(project, decoded_network_inputs(project, mapping)))
     mapping["network_baseline"] = network_snapshot(project, mapping)
     network.write_snapshot(reports, mapping["network_baseline"])
     (ws / "RECOVERY_MAP.json").write_text(json.dumps(mapping, indent=2), encoding="utf-8")
@@ -651,6 +662,8 @@ def build(ws, args):
         stop("Baseline requires unmodified DECODED files")
     if delta is not None:
         (out / "CHANGE_REPORT.json").write_text(json.dumps(delta, indent=2), encoding="utf-8")
+    if mapping.get("fork_target_package") and mode != "custom":
+        stop("Product fork requires independent custom signing")
     if mode not in ("original", "test", "custom", "unsigned", "dual", "debug"):
         stop("Invalid signing mode")
     print("BUILD OUTPUT:", out)
@@ -667,10 +680,18 @@ def build(ws, args):
                 stop("Endpoint literals changed; build blocked. Restore configuration or explicitly authorize changes with --allow-network-changes.")
             if getattr(args, "strict_network", False):
                 stop("Network review required; original untouched")
+        audit.write(out, "SECURITY_STAGED", audit.project(stage, decoded_network_inputs(stage, mapping)))
         kind = core.detect(stage)
+        preservation = {"original_reference": "UNAVAILABLE", "runtime": "NOT_TESTED"}
         if kind == "apktool-project":
             raw = Path(td) / "rebuilt.apk"
             core.run([core.tool("apktool"), "b", stage, "-o", raw], log=out / "build.log")
+            reference = ws / "ORIGINAL/verified-baseline.apk"
+            if mapping.get("original_apk_sha256"):
+                if not reference.is_file() or core.digest(reference) != mapping["original_apk_sha256"]:
+                    stop("Original APK backup missing or changed")
+                preservation = hybrid.preserve(reference, raw, mapping["project_inventory"], inventory(stage),
+                    allow_dex=not bool(mapping.get("fork_target_package")) and not getattr(args, "full_rebuild", False))
         elif kind in ("gradle", "android-subproject", "flutter", "buildozer", "web"):
             # Existing Gradle signing configuration is used only when explicitly selected.
             # Other modes require a genuinely unsigned release output; fail on signed input.
@@ -693,6 +714,7 @@ def build(ws, args):
             raw = candidates[0]
         else:
             stop("Unsupported project type: " + kind)
+        (out / "BINARY_PRESERVATION.json").write_text(json.dumps(preservation, indent=2), encoding="utf-8")
         observed_package = package_id(raw)
         compiled_network = network.apk_snapshot(raw)
         original_network = mapping.get("original_apk_network")
@@ -720,8 +742,15 @@ def build(ws, args):
             stop("Compiled network review required; APK not published")
         if network_delta["review"]:
             print("WARNING: review network report before installation or server testing.")
-        if mapping.get("original_package") and observed_package != mapping["original_package"]:
-            stop("Package identity changed; review before building")
+        target_package = mapping.get("fork_target_package") or mapping.get("original_package")
+        if target_package and observed_package != target_package:
+            stop("Package identity differs from declared target; review before building")
+        raw_security = audit.apk(raw)
+        audit.write(out, "SECURITY_AFTER_UNSIGNED", raw_security)
+        security_delta = audit.compare(mapping.get("apk_security_baseline"), raw_security)
+        audit.write(out, "SECURITY_COMPARISON", security_delta)
+        if getattr(args, "strict_security", False) and (security_delta.get("new_critical_indicators") or raw_security["coverage"]["limited"] or not mapping.get("apk_security_baseline")):
+            stop("Security review required; output not published")
         if kind == "apktool-project":
             with zipfile.ZipFile(raw) as z:
                 for rel, expected_hash in mapped_changes.items():
@@ -773,6 +802,8 @@ def build(ws, args):
                         key = core.source(input("Authorized keystore path: "))
                     alias = args.alias
                 dest = sign(aligned, Path(td) / "signed.apk", key, alias, getattr(args, "signing_env", False) and mode in ("original", "custom"))
+                if mapping.get("fork_target_package") and signer_fingerprints(dest) == expected:
+                    stop("Fork requires independent signing certificate")
                 if mode == "original" and signer_fingerprints(dest) != expected:
                     stop("Certificate mismatch: signed output not published")
                 shutil.copy2(dest, out / ("Original_Signed.apk" if mode == "original" else "Test_Signed.apk" if mode in ("test", "dual") else "Custom_Signed.apk"))
@@ -782,6 +813,10 @@ def build(ws, args):
     verified_signers = {}
     for apk in apks:
         verified_signers[apk.name] = [] if apk.name == "Release_Unsigned.apk" else signer_fingerprints(apk)
+    for apk in apks:
+        final_audit = audit.apk(apk)
+        audit.write(out, "SECURITY_AFTER_" + apk.stem, final_audit)
+        audit.write(out, "SECURITY_COMPARISON_" + apk.stem, audit.compare(mapping.get("apk_security_baseline"), final_audit))
     network.signing_report(out, mapping.get("original_certificates", []), verified_signers, mode)
     (out / "SHA256.txt").write_text("".join(core.digest(p) + "  " + p.name + "\n" for p in apks), encoding="utf-8")
     (out / "BUILD_REPORT.txt").write_text("Build complete / Build selesai\nNetwork audit: " + network_delta["status"] + "\nServer acceptance: NOT_TESTED\nPackage: " + observed_package + "\nBaseline: " + str(baseline) + "\nMapped changed assets: " + str(len(mapped_changes)) + "\nSigning: " + mode + "\nOriginal certificate comparison: " + ("available" if expected else "not available") +
@@ -895,7 +930,8 @@ def tests():
                 with self.assertRaises(core.NexError):
                     within(Path(td), "../escape")
     suite = unittest.TestSuite([unittest.defaultTestLoader.loadTestsFromTestCase(CodecTests)])
-    from tests import test_network
+    from tests import test_network, test_v33
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_v33))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_network))
     return unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful()
 
@@ -978,11 +1014,14 @@ def prompt_path(workspace=False):
 
 def main():
     parser = argparse.ArgumentParser(description="NexCore 3 reversible workspace")
-    parser.add_argument("command", nargs="?", choices=["recover", "rebuild", "baseline", "doctor", "self-test", "legacy"])
+    parser.add_argument("command", nargs="?", choices=["recover", "rebuild", "baseline", "doctor", "self-test", "legacy", "audit", "fork", "create", "backup", "new-key"])
     parser.add_argument("path", nargs="?")
     parser.add_argument("--trusted", action="store_true")
     parser.add_argument("--signing", choices=["auto", "original", "debug", "test", "custom", "unsigned", "dual"])
     parser.add_argument("--keystore")
+    parser.add_argument("--target-package")
+    parser.add_argument("--strict-security", action="store_true", help="Stop on new critical indicators, incomplete scan or missing APK baseline")
+    parser.add_argument("--full-rebuild", action="store_true", help="Disable original DEX reuse")
     parser.add_argument("--alias")
     parser.add_argument("--signing-env", action="store_true", help="Use explicitly provided NEXCORE_KS_PASS and NEXCORE_KEY_PASS; never logged")
     parser.add_argument("--extra-analysis", action="store_true", help="Optional analysis-only adapters for compiled assets")
@@ -997,6 +1036,22 @@ def main():
             return 0
         if args.command == "legacy":
             return subprocess.call([os.sys.executable, str(Path(__file__).with_name("NexCore.py"))])
+        if args.command in ("audit", "fork", "create", "backup", "new-key"):
+            core.trusted(args.trusted)
+            if args.command == "audit":
+                p = core.source(args.path or input("APK or project path: "))
+                out = core.new_output(p.stem + "-audit", p)
+                audit.write(out, "SECURITY_AUDIT", audit.project(p) if p.is_dir() else audit.apk(p))
+            elif args.command == "fork":
+                out = product.fork_workspace(select_path(args.path, True) if args.path else prompt_path(True), args.target_package or input("New package: "))
+            elif args.command == "create":
+                out = product.create_web(args.target_package or input("New package: "))
+            elif args.command == "backup":
+                out = product.backup(select_path(args.path, True) if args.path else prompt_path(True))
+            else:
+                out = product.generate_key(args.alias or input("Alias: "), input("Certificate DN (e.g. CN=My Studio,C=ID): "))
+            print("OUTPUT:", out)
+            return 0
         if args.command:
             p = select_path(args.path, args.command != "recover") if args.path else prompt_path(args.command != "recover")
             if args.command == "baseline":
@@ -1008,12 +1063,17 @@ def main():
             print("\nNEXCORE " + VERSION + " | UNIVERSAL REVERSIBLE ENGINE")
             print("01. Full Auto Recovery / Bongkar")
             print("02. Full Auto Rebuild / Build ulang")
-            print("03. Doctor / Cek alat")
-            print("04. Self-test / Uji codec")
-            print("05. Advanced tools / 60 fitur lama")
+            print("03. Product fork / Salin produk independen")
+            print("04. Create offline web app / Buat source baru")
+            print("05. Security audit / Audit lokal")
             print("06. Baseline rebuild / Uji sebelum edit")
+            print("07. Backup workspace / Cadangkan proyek")
+            print("08. Generate signing key / Buat TTD")
+            print("09. Advanced tools / 60 fitur lama")
+            print("10. Doctor / Cek alat")
+            print("11. Self-test / Uji sistem")
             print("00. Exit / Keluar")
-            choice = input("Select / Pilih: ").strip()
+            choice = input("Select / Pilih: ").strip().zfill(2)
             try:
                 if choice == "00":
                     return 0
@@ -1027,12 +1087,27 @@ def main():
                     finally:
                         args.signing = None
                         args.baseline = False
-                elif choice == "03":
-                    core.doctor()
-                elif choice == "04":
-                    tests()
-                elif choice == "05":
+                elif choice in ("03", "04", "05", "07", "08"):
+                    core.trusted(args.trusted)
+                    if choice == "03":
+                        print("OUTPUT:", product.fork_workspace(prompt_path(True), input("New package: ")))
+                    elif choice == "04":
+                        print("SOURCE:", product.create_web(input("New package: ")))
+                    elif choice == "05":
+                        p = core.source(input("APK or project path: "))
+                        out = core.new_output(p.stem + "-audit", p)
+                        audit.write(out, "SECURITY_AUDIT", audit.project(p) if p.is_dir() else audit.apk(p))
+                        print("OUTPUT:", out)
+                    elif choice == "07":
+                        print("BACKUP:", product.backup(prompt_path(True)))
+                    else:
+                        print("KEYSTORE:", product.generate_key(input("Alias: "), input("Certificate DN: ")))
+                elif choice == "09":
                     subprocess.call([os.sys.executable, str(Path(__file__).with_name("NexCore.py"))])
+                elif choice == "10":
+                    core.doctor()
+                elif choice == "11":
+                    tests()
             except (core.NexError, OSError, ValueError, subprocess.CalledProcessError) as exc:
                 print("[FAILED]", type(exc).__name__, str(exc))
     except (core.NexError, OSError, ValueError, subprocess.CalledProcessError) as exc:

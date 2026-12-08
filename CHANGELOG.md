@@ -1,3 +1,11 @@
+# V3.3.0 - Initial implementation
+
+- Local redacted before/staged/after APK audits and indicator comparison.
+- Conservative conditional DEX preservation and unedited asset/library verification.
+- Authorized independent fork workspace, local WebView template, workspace backup, and new key creation.
+- Numeric menu and tests; V3.2 network and legacy features retained.
+- Limitations documented in V33 guide; no live payment or server verification.
+
 # Changelog
 ## 3.2.0
 - Local static network baseline, redacted host evidence, decoded asset analysis and comparison.

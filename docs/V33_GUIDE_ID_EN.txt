@@ -1,0 +1,66 @@
+NEXCORE V3.3.0 - INITIAL ULTIMATE ENGINEERING IMPLEMENTATION
+INDONESIA / ENGLISH
+
+ID:
+1. Instal Python 3.11/3.12, JDK, Android SDK CLI, Apktool dan JADX.
+   Jalankan INSTALL.bat lalu START.bat doctor. Tool tambahan masih dapat
+   memerlukan instalasi manual. Tanpa Android Studio, emulator atau AI API.
+2. START.bat, pilih 1/01 untuk recovery. Letakkan APK berizin di INPUT.
+   Edit PROJECT (Smali/resource/source yang benar-benar dibangun) atau
+   DECODED (aset encoding yang dipetakan). ANALYSIS_ONLY bukan input build.
+3. Pilih 06 untuk baseline sebelum mengedit; 02 untuk rebuild. Pilih
+   signing sendiri dan simpan keystore di luar repository.
+4. Audit defensif dilakukan sebelum recovery, pada workspace, stage,
+   APK unsigned, dan APK final signed. Laporan SECURITY_* berisi indikator,
+   cakupan dan kategori, tanpa nilai rahasia, token, payload atau offset.
+   Tidak melakukan pengujian transaksi atau koneksi server. Untuk pembayaran
+   gunakan sandbox resmi. Tidak ada bypass lisensi, autentikasi atau integritas.
+5. Hybrid: original DEX hanya digunakan kembali jika grup Smali tidak berubah
+   dan tabel resources.arsc identik (atau sama-sama tidak ada). Jika tidak,
+   Apktool merakit ulang. Aset/library asli yang tidak diedit diverifikasi.
+   --full-rebuild menonaktifkan reuse DEX. BINARY_PRESERVATION.json mencatat hasil.
+6. Menu 03 membuat salinan workspace dengan target package independen.
+   Edit application ID dan referensi sendiri, kemudian rebuild dengan custom
+   signing berbeda. Tidak otomatis merewrite package/referensi atau bypass.
+7. Menu 04 membuat source template WebView lokal; edit source lalu recover
+   folder Android yang dicetak, dan rebuild. Memerlukan Gradle/SDK yang cocok.
+8. Menu 05 audit lokal; 07 backup workspace (salinan lokal, bukan terenkripsi);
+   08 membuat keystore dengan prompt password keytool, simpan offline.
+   09 legacy 60 fitur; 10 doctor; 11 self-test. Menu 1/01 dan 2/02 didukung.
+9. --strict-security menolak output bila baseline APK belum ada, scan terbatas,
+   atau indikator kritis meningkat. Perbandingan jumlah bukan kesetaraan nilai.
+10. V3.2 workspace dapat dibangun kembali, tetapi untuk baseline audit dan
+    hybrid penuh lakukan recovery ulang dari APK original. Original tidak diubah.
+
+EN:
+Install Python, JDK, Android command line SDK, Apktool and JADX. Run INSTALL.bat
+and START.bat doctor. Choose 01 recover, 06 baseline before edits, edit PROJECT
+or mapped DECODED, then 02 rebuild. Analysis-only output is not build input.
+The new bounded local audit never exports secrets or sends network requests.
+It compares static indicator counts, not credential values. Payment and
+business logic indicators require authorized sandbox verification. No
+payment/authentication/integrity bypass. Hybrid DEX reuse is conditional on
+unchanged Smali and byte-identical resource tables; edited code is rebuilt.
+Fork copies a workspace and enforces the chosen package and separate signing,
+but package references must be edited and verified manually. Create generates
+a local WebView source template. Backup copies workspace files; protect them.
+New signing uses keytool prompts; do not commit keystores or credentials.
+Example:
+  START.bat recover Application
+  START.bat baseline Application --strict-network
+  START.bat rebuild Application --signing custom --keystore MyKey.jks --alias release
+  START.bat fork Application --target-package com.example.newproduct
+  START.bat create --target-package com.example.newapp
+  START.bat audit Application.apk
+  START.bat new-key --alias my-release
+  START.bat self-test
+
+LIMITATIONS / BATASAN:
+This is an initial V3.3 implementation, not every proposed capability.
+No universal original source reconstruction, full automatic rebranding,
+automatic credential recovery, secret export, new automated AAB pipeline,
+device/runtime regression testing, dedicated payment verification, full
+MASVS certification, split APK support or advanced framework-specific
+decompilers. Legacy adapters and V3.2 network checks remain. Optional
+analysis uses existing adapters. Runtime and server acceptance NOT_TESTED.
+Never publish client assets, signing keys, backup or reports in public Git.
