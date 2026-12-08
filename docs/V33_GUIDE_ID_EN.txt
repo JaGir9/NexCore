@@ -8,7 +8,7 @@ ID:
 2. START.bat, pilih 1/01 untuk recovery. Letakkan APK berizin di INPUT.
    Edit PROJECT (Smali/resource/source yang benar-benar dibangun) atau
    DECODED (aset encoding yang dipetakan). ANALYSIS_ONLY bukan input build.
-3. Pilih 06 untuk baseline sebelum mengedit; 02 untuk rebuild. Pilih
+3. Pilih 06 untuk baseline sebelum mengedit atau membuat fork; 02 untuk rebuild. Pilih
    signing sendiri dan simpan keystore di luar repository.
 4. Audit defensif dilakukan sebelum recovery, pada workspace, stage,
    APK unsigned, dan APK final signed. Laporan SECURITY_* berisi indikator,

@@ -770,6 +770,8 @@ def build(ws, args):
             actual = []
         expected = mapping.get("original_certificates", [])
         if actual:
+            if mapping.get("fork_target_package"):
+                stop("Fork requires an unsigned project before independent custom signing")
             if mode == "original":
                 if expected and actual != expected:
                     stop("Original certificate mismatch")

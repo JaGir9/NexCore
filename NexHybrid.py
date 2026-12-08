@@ -1,6 +1,7 @@
 """Conservative byte-preservation checks for Apktool builds.
 Do not patch signing, authentication, licensing, or integrity checks.
 """
+import copy
 import hashlib
 import re
 import shutil
@@ -69,11 +70,11 @@ def preserve(original, rebuilt, before, after, allow_dex=True):
                 out.comment = b.comment
                 for item in b.infolist():
                     if item.is_dir():
-                        out.writestr(item, b"")
+                        out.writestr(copy.copy(item), b"")
                         continue
                     source = a if item.filename in replacements else b
                     info = source.getinfo(item.filename)
-                    with source.open(info) as src, out.open(info, "w", force_zip64=info.file_size >= 2**31) as dst:
+                    with source.open(info) as src, out.open(copy.copy(info), "w", force_zip64=info.file_size >= 2**31) as dst:
                         shutil.copyfileobj(src, dst, 1024*1024)
             with zipfile.ZipFile(target) as check:
                 for name in replacements:
