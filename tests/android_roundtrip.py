@@ -43,6 +43,9 @@ def fixture(online):
         assets = p / "assets"
         assets.mkdir()
         (assets / "opaque.bin").write_bytes(encode(b'{"message":"before"}'))
+        if not online:
+            # Harmless marker, not a working keystore or production secret.
+            (assets / "synthetic.jks").write_bytes(b"fixture-only-not-a-key")
         config_bytes = encode(b'{"endpoint":"https://api.example.invalid/v1/submit","method":"POST","schema":{"field":"value"}}')
         if online:
             (assets / "network.bin").write_bytes(config_bytes)
@@ -82,6 +85,8 @@ public class MainActivity extends android.app.Activity {
         assert security_before["schema"] == 2 and security_before["scope"] == "APK"
         assert security_before["manifest"]["status"] == "COMPILED_EXPLICIT_FLAGS_REVIEWED", security_before
         assert (ws / "REPORTS/SECURITY_BEFORE_COVERAGE.txt").is_file()
+        if not online:
+            assert "KEYSTORE_FILE" in security_before["summary"]
         assert (ws / "REPORTS/SECURITY_WORKSPACE.json").is_file()
         mapping = json.loads((ws / "RECOVERY_MAP.json").read_text(encoding="utf-8"))
         assert mapping["original_apk_network"]["internet"] == online, mapping["original_apk_network"]
@@ -118,6 +123,12 @@ public class MainActivity extends android.app.Activity {
             assert b"UPDATED_MARKER" in z.read("classes.dex")
             if online:
                 assert z.read("assets/network.bin") == config_bytes
+            else:
+                assert z.read("assets/synthetic.jks") == b"fixture-only-not-a-key"
+        if not online:
+            rejected = subprocess.run([sys.executable, str(CLI), "rebuild", str(ws), "--trusted", "--signing", "unsigned", "--strict-security"], env=env)
+            assert rejected.returncode != 0
+            assert not list(latest(output, "*-build-*").glob("*.apk"))
         audit = json.loads((rebuilt.parent / "NETWORK_COMPARISON.json").read_text(encoding="utf-8"))
         assert audit["status"] == "NO_DETECTED_CHANGES", audit
         assert audit["compiled_apk_after"]["internet"] == online

@@ -1,0 +1,286 @@
+NEXCORE V3.3.1
+UNIVERSAL APK ENGINEERING - ORIGINAL PRESERVATION & DEFENSIVE AUDIT
+=================================================================
+PANDUAN LENGKAP INDONESIA / ENGLISH
+=================================================================
+
+A. BAHASA INDONESIA
+-----------------------------------------------------------------
+01. TUJUAN DAN BATASAN
+NexCore menyediakan recovery, pengeditan manual, hybrid rebuild, signing,
+dan audit lokal untuk aplikasi milik sendiri atau proyek berizin.
+Tidak ada Android Studio, emulator, atau AI API yang wajib digunakan.
+Audit default REPORT_ONLY. Tidak menghapus, mengekstrak kredensial ke
+laporan, mengganti logika pembelian, mengubah autentikasi, mengubah server,
+atau memodifikasi source secara otomatis. Perubahan berasal dari edit Anda.
+APK yang dibuat tidak dijamin memiliki fungsi identik; lakukan uji perangkat.
+
+02. PERSIAPAN KOMPUTER
+Windows 10/11 64-bit dengan Python 3.11/3.12. Gunakan SSD dan ruang kosong
+yang cukup untuk ORIGINAL, PROJECT, staging dan beberapa versi output.
+RAM 8 GB praktis untuk proyek umum; APK besar/decompiler memerlukan lebih.
+Pasang Git (opsional jika ZIP), JDK yang cocok, Android SDK command-line
+tools, Apktool, dan JADX (analisis source tingkat tinggi). Gradle atau
+wrapper proyek diperlukan bila membangun proyek Gradle. Tool tambahan
+sesuai bahasa/framework; instalasi dan dependensi pertama dapat butuh internet.
+Unduh dari situs resmi. Jangan gunakan executable/tool yang tidak dipercaya.
+Python: https://www.python.org/downloads/
+Git: https://git-scm.com/downloads
+JDK: https://adoptium.net/
+SDK CLI: https://developer.android.com/studio#command-tools
+Apktool: https://apktool.org/docs/install/
+JADX: https://github.com/skylot/jadx/releases
+Gradle: https://gradle.org/install/
+
+03. INSTALASI WINDOWS
+Unduh ZIP branch nexcore-v3.3.1 dan ekstrak, atau:
+  git clone -b nexcore-v3.3.1 https://github.com/JaGir9/NexCore.git NexCore-V331
+  cd NexCore-V331
+  INSTALL.bat
+INSTALL.bat menyiapkan .venv, paket Python, uji unit dan menawarkan
+INSTALL_TOOLS.bat. Asisten tool tidak mengunduh semua SDK/framework
+secara otomatis. Buka CMD baru setelah memasang tool/PATH.
+Untuk contoh SDK, letakkan command-line tools pada folder SDK yang sesuai,
+misalnya C:\Android\Sdk\cmdline-tools\latest\bin.
+Dalam CMD saat ini:
+  set "ANDROID_HOME=C:\Android\Sdk"
+  set "PATH=%ANDROID_HOME%\cmdline-tools\latest\bin;%ANDROID_HOME%\platform-tools;%ANDROID_HOME%\build-tools\35.0.0;%PATH%"
+  sdkmanager --licenses
+  sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+API 35/Build Tools 35.0.0 adalah contoh toolchain fixture, bukan klaim
+bahwa sesuai semua proyek atau aturan Google Play terkini.
+Pastikan java, keytool, Apktool, aapt2, apksigner, zipalign dan tool proyek
+terdeteksi. Jika PATH belum permanen, buka kembali CMD dan atur ulang.
+  START.bat doctor
+  START.bat self-test
+  START.bat
+
+04. PENYIMPANAN DAN INPUT
+Letakkan file berizin pada INPUT (buat folder bila belum ada) atau pilih
+lokasi eksplisit. Default output: %USERPROFILE%\.nexcore\output.
+Untuk lokasi privat yang berbeda, sebelum START:
+  set "NEXCORE_HOME=D:\NexCore_Private"
+Jangan meletakkan output atau kredensial di GitHub. Jangan memilih lokasi
+output di dalam direktori input. Gunakan akses file yang dibatasi.
+
+05. MENU 01 - RECOVERY
+Pilih 1 atau 01, pilih nomor/nama APK. Konfirmasi proyek tepercaya.
+Original dibackup. APKtool menghasilkan PROJECT, JADX menghasilkan
+ANALYSIS_ONLY bila tool tersedia. Codec yang tervalidasi menghasilkan
+DECODED dan RECOVERY_MAP.json. File tidak didukung dipertahankan bila
+memungkinkan; bukan diklaim berhasil dipulihkan.
+  START.bat recover Application
+  START.bat recover Application --extra-analysis
+--extra-analysis menjalankan adapter analisis tambahan yang tersedia,
+bukan menjadikan seluruh output hasil decompile dapat dikompilasi.
+
+06. MENU 06 - BASELINE SEBELUM EDIT
+Pilih workspace yang baru dibuat. Baseline mengharuskan PROJECT dan DECODED
+belum berubah. Build unsigned hanya menguji struktur/kompilasi.
+  START.bat baseline Application
+Jangan menginstal unsigned APK. Untuk pengujian baseline di HP gunakan
+build bertanda tangan sah, pada perangkat uji terpisah bila perlu.
+Jika baseline gagal, periksa build.log dan dependensi sebelum edit.
+
+07. PENGEDITAN MANUAL
+Buka PROJECT dengan editor ringan seperti Notepad++ atau VS Code.
+- Smali pada proyek hasil APKtool: edit hanya jika memahami referensi.
+- Resource/XML/asset: edit tampilan, tema, file dan logika yang kompatibel.
+- DECODED: edit file yang dipetakan. Jangan edit file encoded asal dan
+  pasangan DECODED sekaligus; konflik ditolak.
+- ANALYSIS_ONLY: referensi saja, bukan input rebuild. Java hasil JADX
+  tidak otomatis dikompilasi menjadi DEX.
+Jangan mengubah RECOVERY_MAP.json untuk memaksa validasi. Jangan membuang
+komponen unknown. Backup workspace sebelum perubahan besar.
+
+08. MENU 02 - REBUILD
+Pilih workspace dan metode signing. Staging terpisah, proyek tidak
+ditimpa. Codec dikembalikan berdasarkan mapping; DEX asli dapat
+digunakan kembali hanya bila grup Smali sama dan tabel resource byte
+identik/absen di keduanya. Library/aset asli yang tak diedit diperiksa.
+Jika dibutuhkan, gunakan --full-rebuild untuk menonaktifkan reuse DEX.
+  START.bat rebuild Application
+  START.bat rebuild Application --full-rebuild
+Jika hanya mengedit tampilan, jangan menganggap seluruh binary pasti sama.
+Perubahan resource dan dependensi dapat membutuhkan kompilasi ulang.
+
+09. SIGNING / TTD
+Sertifikat APK adalah publik; private key dan password tidak terkandung
+dalam signing APK yang benar. Original signing memerlukan keystore sah
+yang cocok; gunakan owner-authorized key, bukan material yang mungkin
+terekspos di dalam APK. Mode auto dapat memilih original jika key yang
+Anda berikan atau kandidat tunggal dari handoff source sah tersedia,
+kemudian sertifikat diverifikasi. Bila tidak, pilih alternatif.
+  START.bat rebuild Application --signing original --keystore "D:\MyKeys\release.jks" --alias release
+  START.bat rebuild Application --signing custom --keystore "D:\MyKeys\release.jks" --alias release
+Password diminta oleh tool. Tidak perlu membuat key setiap update.
+Mode test memakai key uji; debug hanya pada adapter/proyek yang cocok;
+unsigned tidak dapat diinstal; dual menghasilkan test-signed dan unsigned.
+Menu 08 atau START.bat new-key --alias product-release membuat key baru.
+Contoh DN: CN=My Studio,O=My Company,C=ID. Simpan keystore dan password
+secara aman dan terpisah. Key baru tidak otomatis kompatibel untuk
+meng-update APK lama yang memiliki signer berbeda. Package name, signer
+dan versionCode harus kompatibel. NexCore tidak mengelola vault password
+atau memulihkan password yang benar-benar hilang.
+Untuk Google Play, ikuti proses resmi Play App Signing, upload key dan AAB.
+Recovery/rebuild V3.3.1 menghasilkan APK. AAB dari source Gradle yang
+kompatibel menggunakan adapter legacy yang mendukung bundle. Tidak ada
+otomatisasi publikasi Play Store. Cek persyaratan terkini di Play Console.
+
+10. AUDIT OTOMATIS
+Recovery: SECURITY_BEFORE (APK asli) dan SECURITY_WORKSPACE (folder).
+Rebuild: SECURITY_STAGED, SECURITY_AFTER_UNSIGNED, SECURITY_AFTER_<nama
+artifact>, SECURITY_COMPARISON_<nama artifact>, SECURITY_PREVIOUS_<nama>.
+Lihat docs/V331_SECURITY_REPORTS_ID_EN.txt.
+Audit tidak mengubah source/isi APK dan tidak mengakses server eksternal.
+Indikator kredensial/token/pembayaran dilaporkan secara agregat, bukan
+nilai, lokasi presisi rahasia, offset, baris source atau payload.
+Lokasi konfigurasi platform yang aman seperti AndroidManifest.xml dicatat.
+Temuan payment/SDK adalah review, bukan bukti transaksi dapat dipalsukan.
+Untuk pengujian pembayaran, gunakan sandbox resmi dan akses server berizin.
+Tidak ditemukan bukan berarti tidak ada risiko. Cakupan dibatasi.
+Report Only default tetap membangun bila ada temuan, selama pemeriksaan
+struktur, jaringan, package dan signing lulus. Jangan distribusikan APK
+dengan risiko kritis sampai pemilik meninjau dan merotasi kredensial.
+Strict opsional:
+  START.bat rebuild Application --signing unsigned --strict-security
+Strict menolak publikasi jika indikator critical masih terdeteksi,
+cakupan tidak lengkap atau baseline APK tidak sebanding.
+Workspace V3.3 lama dapat dibangun dalam Report Only, tetapi recovery
+ulang APK asli untuk mendapatkan baseline audit schema 2 yang setara.
+
+11. NETWORK PRESERVATION
+Konfigurasi tidak ditulis ulang. Pemeriksaan V3.2/V3.3 tetap berlaku:
+perubahan literal endpoint/INTERNET permission yang terdeteksi diblokir
+secara default. Jika perubahan jaringan memang diotorisasi pemilik,
+--allow-network-changes dapat mengizinkan perubahan tersebut untuk review.
+--strict-network menolak perubahan/ketidakpastian yang memenuhi aturan
+review, dan tetap berlaku jika dipilih. Audit statis bukan bukti aplikasi
+offline/online berfungsi, request payload identik atau server menerima key.
+
+12. MENU 03 - PRODUCT FORK
+Salin workspace berizin ke identitas package independen.
+  START.bat fork Application --target-package com.example.newproduct
+Edit application ID dan referensi komponen secara manual dalam PROJECT;
+ikuti FORK_INSTRUCTIONS.txt. Rebuild membutuhkan custom signing sendiri,
+bukan signer produk asli. Uji provider authority, komponen, resource,
+library dan migrasi data. Tidak otomatis mengganti seluruh referensi.
+Pastikan lisensi/hak cipta mengizinkan produk turunan.
+
+13. MENU 04 - CREATE NEW APK
+  START.bat create --target-package com.example.newapp
+Membuat template WebView lokal, bukan APK langsung. Edit aset HTML
+di proyek Android yang dicetak, lalu recover folder Android, rebuild
+dengan Gradle dan signing yang kompatibel. Jalur template tidak membuat
+seluruh framework secara otomatis. Tidak perlu Android Studio.
+
+14. MENU 05, 07, 08, 09, 10, 11
+05: audit APK/folder secara lokal; dapat menggunakan alamat eksplisit.
+07: backup workspace (salinan lokal, bukan otomatis terenkripsi);
+    lindungi folder karena dapat berisi informasi proprietary.
+08: buat key baru lewat prompt keytool.
+09: 60 fitur legacy; lihat docs/09_MENU_01_60.txt.
+10: doctor mendeteksi tool; not found opsional kecuali proyek membutuhkannya.
+11: self-test unit; tidak menggantikan uji runtime.
+00: keluar.
+
+15. OUTPUT DAN PENGUJIAN HP
+Baca BUILD_REPORT.txt, SHA256.txt, SIGNATURE_COMPATIBILITY.txt,
+BINARY_PRESERVATION.json, NETWORK_COMPARISON.json, SECURITY_*.
+Jangan menganggap laporan "NO_INDICATORS_DETECTED" sebagai sertifikasi.
+Pilih APK signed sesuai metode. APK dengan signer berbeda tidak dapat
+meng-update instalasi asli seperti biasa. Cadangkan data perangkat.
+Uji instalasi, launch, layar, izin, penyimpanan, seluruh fitur lama
+dan baru. Uji offline jika diperlukan. Untuk network/payment gunakan
+akun sandbox resmi berizin. CI hanya melakukan fixture statis;
+runtime, server acceptance dan pembayaran nyata tidak diverifikasi.
+
+16. TROUBLESHOOTING
+- Required tool not found: pasang tool resmi, atur PATH, CMD baru, doctor.
+- APKtool gagal: cek build.log, versi SDK, format resource, framework yang
+  diperlukan. Pulihkan workspace dari backup; jangan paksa mengabaikan error.
+- Nama ambigu: pilih nomor dari menu atau berikan path lengkap.
+- ANALYSIS_ONLY changed: pulihkan folder analisis, edit PROJECT/DECODED.
+- Baseline gagal karena edit: gunakan workspace asli sebelum perubahan.
+- Network review: tinjau SERVER_COMPARISON; hanya izinkan perubahan sah.
+- Certificate mismatch: pilih key yang benar; jangan mencoba memaksa
+  signer palsu. Original key yang benar-benar hilang tidak bisa diambil
+  dari APK. Gunakan opsi sah, atau reset upload key resmi jika sesuai.
+- Strict security blocked: periksa laporan dan perbaiki sumber sah,
+  ulangi recovery jika baseline tidak setara; jangan menyembunyikan risiko.
+- Incomplete scan: periksa COVERAGE; encrypted, nested, oversized atau
+  runtime-only data mungkin tidak dapat diperiksa.
+- Build sukses tapi crash: gunakan perangkat uji dan logcat yang aman,
+  periksa dependensi, resource, ABI, signing. CI tidak menguji runtime.
+- Android SDK/Gradle dependency download: offline hanya jika toolchain
+  dan semua dependency sudah tersedia/cache.
+
+17. UPDATE DAN BACKUP
+Simpan workspace dan key di luar repo. Download ZIP terbaru atau clone
+branch baru. UPDATE.bat hanya memperbarui branch Git yang sedang aktif.
+Jangan memindahkan backup/keystore ke Git. Jangan hapus versi lama
+sebelum menguji versi baru. Simpan source asli untuk pengembangan lanjut.
+=================================================================
+
+B. ENGLISH
+-----------------------------------------------------------------
+1. Scope: local authorized recovery, manual editing, hybrid rebuild,
+   signing and read-only defensive audit. No guarantee of universal
+   source reconstruction or runtime equivalence.
+2. Install Python 3.11/3.12, compatible JDK, Android command-line SDK,
+   Build Tools, Apktool, optionally JADX, and project-specific tools.
+   See official URLs and example SDK commands in section A. Use a new
+   CMD after changing PATH. Run INSTALL.bat, START.bat doctor and self-test.
+3. Place a trusted APK in INPUT, choose 01, select its number/name/path.
+   Workspace is printed. Default output is ~/.nexcore/output. Set a
+   private NEXCORE_HOME before launch if desired.
+4. Choose 06 to baseline build before editing. Unsigned APK cannot be
+   installed. Review static results and use a separately signed test
+   build for runtime checks. If baseline fails, diagnose first.
+5. Edit PROJECT and mapped DECODED only. ANALYSIS_ONLY is not compiled.
+   Never edit a mapped encoded asset and its decoded copy simultaneously.
+   Preserve unknown binary and keep backups. JADX Java is reference output.
+6. Choose 02 to rebuild. Automatic staging and mapped re-encoding;
+   conditional DEX reuse when Smali groups and resource table agree.
+   --full-rebuild disables DEX reuse. A successful compile is not a
+   guarantee of runtime compatibility.
+7. Signing: use your legitimate owner-authorized keystore. Auto mode
+   selects an original candidate only with authorized input or unique
+   source-handoff candidate, then validates the resulting certificate.
+   Material embedded in a recovered APK is not automatically selected.
+   If unavailable choose original import/custom/test/debug/unsigned/dual
+   according to project compatibility. Keytool generates new keys via
+   menu 08; protect keystore and password. A new key does not update an
+   existing installation with a different signer. Google Play AAB/upload
+   key and Play App Signing follow official Play Console procedures;
+   this release has no new full AAB/Play publication pipeline.
+8. Security: automatic Report Only audit before recovery, on workspace
+   and staging, on unsigned build, and each final artifact before
+   publication. Reports are redacted, aggregate credential indicators
+   and include safe standard platform paths. No secret values, precise
+   secret locations, token payloads, line/offset locators or live
+   requests. Payment markers require authorized sandbox review.
+9. Strict optional flag --strict-security stops publication on remaining
+   critical indicators, incomplete coverage, or noncomparable baseline.
+   Existing network, package, structure and certificate guards remain
+   regardless of audit mode. Re-recover an older original for schema-2
+   comparable audit. The previous successful same artifact variant is
+   recorded for comparison, and all version output directories remain.
+10. Menu 03: authorized fork creates separate workspace, requires manual
+    package/reference updates and independent custom signing. Menu 04:
+    generates local WebView source template; edit source, recover its
+    Android project and build. Menu 05 audits an APK/folder. Menu 07
+    copies workspace locally (not encrypted). Menu 09 retains 60 legacy
+    tools. Menu 10 doctor. Menu 11 self-test. Menu 00 exit.
+11. Read build and security reports; test install, launch, old/new
+    features, offline behavior and device compatibility on an authorized
+    phone. Use official sandbox for network/payment functionality.
+    CI validates only synthetic fixtures and static artifacts.
+12. Troubleshoot from logs, doctor, baseline and coverage. Resolve
+    dependencies and signature errors without bypassing protections.
+    No universal decompilation, missing-key recovery, credential export,
+    split-APK support, automatic package rewrites or verified live
+    payment/authorization vulnerability detection.
+13. Backup private source, signing keys and reports outside Git. Use a
+    clean new branch clone or ZIP update. Do not commit client data.
+=================================================================

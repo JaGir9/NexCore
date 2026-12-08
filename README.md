@@ -1,127 +1,149 @@
-# NexCore 3.3.0 — Recovery, Hybrid Rebuild & Defensive Audit
+# NexCore 3.3.1
+### Universal APK Engineering — Original Preservation & Defensive Security Review
 
-Initial implementation of V3.3, preserving V3.2 and the 60 legacy actions.
+**Recover → inspect → edit manually → rebuild → sign → verify → review reports.**
 
-- [Panduan Indonesia / English](docs/V33_GUIDE_ID_EN.txt)
-- Numeric menu: recovery, rebuild, fork workspace, new local WebView source,
-  defensive audit, baseline, backup, new signing key, legacy tools, doctor, tests.
-- Conditional unchanged DEX reuse; byte checks of unedited packaged assets/libs.
-- Bounded redacted static audits before/after rebuilding and on actual final APKs.
-- Explicit independent fork identity, manual package reference edits, custom signing.
-- No secrets exported, no live requests, no authentication or payment bypass.
-- Runtime verification and full framework recovery are not guaranteed.
+NexCore is a local command-line toolkit for applications you own or have permission to modify. It does not require Android Studio, an emulator or an AI API. It preserves the 60 legacy actions and V3.3 recovery/rebuild workflow. Initial dependency installation may require internet access; offline builds depend on the project's cached toolchain.
+
+> This release is a defensive static review tool, not a universal source-code recovery guarantee or a penetration-testing tool. Findings are indicators, not proof of an exploitable vulnerability. Audit does not rewrite application logic, payments, rewards, authentication or network settings.
+
+## Documentation / Dokumentasi
+
+| Guide | Purpose |
+|---|---|
+| [Complete Indonesian and English guide](docs/V331_GUIDE_ID_EN.txt) | From setup to release, including signing, editing, recovery and errors |
+| [Security report guide](docs/V331_SECURITY_REPORTS_ID_EN.txt) | Report formats, limitations, remediation and official payment sandbox review |
+| [V3.3 guide](docs/V33_GUIDE_ID_EN.txt) | Previous version, retained for reference |
+| [V3.2 network guide](docs/V32_GUIDE_ID_EN.txt) | Existing network preservation and signing comparison |
+| [Legacy 60-feature reference](docs/09_MENU_01_60.txt) | All legacy menu actions |
+| [Legacy documentation index](docs/00_MULAI_DISINI.txt) | Additional adapters and tutorials |
+| [Changelog](CHANGELOG.md) | Version history |
+| [Security policy](SECURITY.md) | Safe reporting |
+| [GitHub Actions](https://github.com/JaGir9/NexCore/actions?query=branch%3Anexcore-v3.3.1) | Actual CI results |
+
+## Quick start / Instalasi cepat (Windows)
+
+1. Install Git, Python 3.11 or 3.12, and a compatible JDK (JDK 17 for the provided fixture).
+2. Install the Android command-line SDK, Build Tools, Apktool and optionally JADX. See the complete guide for setup and PATH. INSTALL.bat installs Python dependencies and offers optional tool setup; it cannot install all dependencies for every project.
+3. Download the [V3.3.1 ZIP](https://github.com/JaGir9/NexCore/archive/refs/heads/nexcore-v3.3.1.zip), extract it, or clone:
 
 ```bat
-git clone -b nexcore-v3.3 https://github.com/JaGir9/NexCore.git
-cd NexCore
+git clone -b nexcore-v3.3.1 https://github.com/JaGir9/NexCore.git NexCore-V331
+cd NexCore-V331
 INSTALL.bat
 START.bat doctor
 START.bat
 ```
 
-The existing V3.2 guide and 60-feature documentation remain below.
+Open a new CMD after modifying PATH. Do not use unreviewed APKs or projects; build tools execute project code. Keep private project data outside the public repository.
 
----
+## Menu / Menu angka
 
-# NexCore 3.2.0 — Professional Network Preservation
+| Number | Action |
+|---|---|
+| 01 | Full Auto Recovery + Report Only Audit |
+| 02 | Full Auto Rebuild + Report Only Audit |
+| 03 | Product fork (manual application identity/reference edits) |
+| 04 | Create offline WebView source template |
+| 05 | Independent local security audit |
+| 06 | Baseline rebuild (before editing) |
+| 07 | Workspace backup (local copy) |
+| 08 | Generate new signing key |
+| 09 | 60 legacy tools |
+| 10 | System doctor |
+| 11 | Self-test |
+| 00 | Exit |
 
-**[Indonesia / English V3.2 guide](docs/V32_GUIDE_ID_EN.txt)**
+Use 1 or 01, 2 or 02, etc. Input and workspace selection support a number, name, stem or explicit path where the engine can identify the input uniquely.
 
-Local authorized recovery and rebuild, with static network audit and
-original configuration preservation. No automatic network transmission,
-server rewriting or authentication bypass. Network indicators are not
-proof of online/offline behavior or server acceptance.
+## First project / Proyek pertama
+
+- Place your authorized APK in INPUT or select its absolute path. Choose 01 and the file number. Note WORKSPACE.
+- Choose 06 for a static baseline rebuild before editing. It produces an unsigned APK; it is not installable.
+- Read REPORTS/SECURITY_BEFORE.txt and SECURITY_WORKSPACE.txt. Edit PROJECT or mapped DECODED files only. ANALYSIS_ONLY is never compiled.
+- Choose 02; choose signing. For the same app update use the legitimate original keystore and the same package, compatible signer and increased versionCode. If unavailable, select a valid alternative and understand it is not an update of the original installation.
+- Inspect OUTPUT path and all reports. Install the signed APK on an authorized test phone. Verify all features, data migrations and offline behavior. Use official sandbox systems for online/payment tests.
+
+Direct commands (optional):
 
 ```bat
-git clone -b nexcore-v3.2 https://github.com/JaGir9/NexCore.git
-cd NexCore
-INSTALL.bat
-START.bat doctor
-START.bat
+START.bat recover Application
+START.bat baseline Application
+START.bat rebuild Application --signing original --keystore "D:\MyKeys\release.jks" --alias release
+START.bat rebuild Application --signing custom --keystore "D:\MyKeys\release.jks" --alias release
+START.bat rebuild Application --signing unsigned --strict-security
+START.bat audit "D:\OwnedApps\Application.apk"
+START.bat self-test
 ```
 
-Put APKs in the repository folder or INPUT (keep private projects outside
-Git). Menu 01 lists input files; select number/name/stem/path. Menu 06
-tests baseline. Edit PROJECT/DECODED; menu 02 lists workspaces. Menu 05
-retains 60 legacy tools. Example:
+Default security policy is REPORT_ONLY, even when there are findings. It never authorizes distribution and never auto-modifies secrets or features. Optional --strict-security stops publication on remaining critical indicators, incomplete audit coverage, or missing/non-comparable APK baseline. Network/structure/package/certificate validation still applies in either mode. V3.3 and earlier workspaces can still rebuild in default mode, but re-recover the original APK to get schema-2 audit comparisons.
 
-```bat
-START.bat recover ClientApp
-START.bat baseline ClientApp --strict-network
-START.bat rebuild ClientApp --signing dual --strict-network
+## What V3.3.1 actually adds
+
+- Separate automatic security reports for summary, critical review, platform configuration and coverage.
+- Local review of explicit AndroidManifest flags in decoded XML and compiled APK (AAPT2).
+- Redacted aggregate indicators for embedded credentials, token-like material, key material, purchase SDK, authentication, cryptography, ads and privacy. No credential values, sensitive credential file paths, source snippets, byte offsets or token decoding are exported.
+- Report Only leaves application content alone; signed artifacts are audited before final publication.
+- Comparable APK-to-APK audit counts; a decrease under limited coverage is explicitly unverified.
+- Original baseline plus previous successful artifact of the same output variant. Build directories retain version reports; SECURITY_LAST_SUCCESS.json stores the latest comparable scan.
+- Strict mode is explicit and optional. It is stronger than V3.3: existing critical indicators also require review.
+
+## Signing / Tanda tangan
+
+Auto mode uses a supplied owner-authorized key or a unique candidate from an authorized source handoff, with the final certificate checked against the original. A key embedded in a recovered APK is **not automatically selected for signing**. The signing engine does not recover missing private keys or passwords; it prompts for legitimate access. Select custom, test, debug, unsigned or dual as appropriate. Menu 08 generates your own key once, protected by keytool password prompts. Never place production keystores or passwords in an APK or public repository.
+
+For new Google Play apps, use the official Play Console and Play App Signing process with a project-compatible AAB and upload key. The V3.3.1 recovery/rebuild engine outputs APK, not a new fully automated Play AAB pipeline. Legacy Gradle bundle support remains available where compatible. Verify current Google Play requirements in Play Console before submission.
+
+## Workspace and reports
+
+Default root: `%USERPROFILE%\.nexcore\output` (Windows) or `~/.nexcore/output` (Linux/macOS). Use NEXCORE_HOME to choose a private location before launching. Each successful or failed attempt gets a separate directory; a failed directory may contain reports but no APK. Do not delete originals or backups until you verify the project.
+
+```text
+Application-workspace-<id>/
+  ORIGINAL/                   untouched input copy
+  PROJECT/                    buildable source, resources, Smali
+  DECODED/                    mapped reversible assets
+  ANALYSIS_ONLY/              reference output, not compiled
+  RECOVERY_MAP.json
+  REPORTS/
+    SECURITY_BEFORE.json
+    SECURITY_BEFORE.txt
+    SECURITY_BEFORE_SUMMARY.txt
+    SECURITY_BEFORE_CRITICAL.txt
+    SECURITY_BEFORE_PLATFORM.txt
+    SECURITY_BEFORE_REVIEW.txt
+    SECURITY_BEFORE_COVERAGE.txt
+    SECURITY_WORKSPACE.*
+    SECURITY_LAST_SUCCESS.json (after successful build)
+    SERVER_INFO.txt
+    FILE_INVENTORY.txt
+    RECOVERY_HISTORY.txt
+
+Application-workspace-<id>-build-<id>/
+  [signed or unsigned APK according to selected signing]
+  SECURITY_POLICY.txt
+  SECURITY_STAGED.*
+  SECURITY_AFTER_UNSIGNED.*
+  SECURITY_AFTER_<artifact stem>.*
+  SECURITY_COMPARISON_<artifact stem>.*
+  SECURITY_PREVIOUS_<artifact stem>.*
+  NETWORK_COMPARISON.json
+  SERVER_COMPARISON.txt
+  BINARY_PRESERVATION.json
+  SIGNATURE_COMPATIBILITY.txt
+  CHANGE_REPORT.json
+  BUILD_REPORT.txt
+  SHA256.txt
 ```
 
-New: network evidence and host-only reports, layered decoded-asset
-inspection, comparison before/after, compiled permissions, packaged asset
-verification, and signing compatibility reports. Detected endpoint or
-INTERNET permission changes are blocked by default. Strict mode stops on
-review-required or absent baseline. Server acceptance is NOT_TESTED.
-No server added to offline apps. No guarantee of exact source recovery
-or identical runtime behavior. Authorized test signing may require server
-owner approval. No Android Studio required; external tools still partly
-manual. Never commit client files, credentials or keys to this public repo.
+The wildcard includes TXT/JSON and applicable section TXT reports. Audit reports contain redacted indicators. Other engineering outputs (inventories, network host lists, build logs, source and backups) may contain proprietary information; they are local, not safe to publish automatically.
 
-See Actions for CI, and the bilingual guide for setup and limitations.
+## Tested vs not tested
 
----
+CI runs Python 3.11/3.12 on Windows and Linux, and a synthetic Android fixture for recovery, resource/Smali edits, hybrid rebuild, signing and static report integration. See the actual Actions result for this commit. CI does not install/launch all APKs, verify a live server or test real payments. No universal deobfuscation, source reconstruction, full package-reference rewriting, credential recovery, split-APK conversion, automatic runtime testing or comprehensive vulnerability database is claimed.
 
-# NexCore 3.1.0 — Professional Reversible APK Engineering
+## Update
 
-Authorized local Android recovery and rebuild workspace, with conservative
-reversible codecs, inventory, baseline build and signing checks.
-**[Panduan Indonesia / English](docs/V31_GUIDE_ID_EN.txt)**
+Existing Git checkout: back up workspaces and keys outside Git, then use a fresh clone of the 3.3.1 branch or switch branches only if your checkout is clean. UPDATE.bat pulls the currently checked-out branch using fast-forward only. It does not automatically migrate from an older branch. ZIP downloads do not support git pull; download the new version separately.
 
-## Windows quick start
-```bat
-git clone -b nexcore-v3.1 https://github.com/JaGir9/NexCore.git
-cd NexCore
-INSTALL.bat
-START.bat doctor
-START.bat
-```
-Menu 01 recovery; menu 06 baseline (before edits); edit PROJECT / DECODED;
-menu 02 rebuild; menu 05 legacy tools. ANALYSIS_ONLY is not build input.
-Use `START.bat rebuild "workspace" --signing dual` for compatible unsigned
-release builds. Signed APK can be tested on a phone; unsigned APK cannot.
-
-Installer offers selected optional tools; Android CLI and Apktool still
-require configuration. No Android Studio required. Project-compatible
-dependencies needed; offline only after installation and caching.
-
-New: content-validated opaque assets, 24-layer bounded codec recovery,
-file inventory and change checks, project discovery, optional binary
-analysis, baseline rebuild, package/asset verification and certificate
-matching. Static Android fixture CI is provided; see Actions for status.
-No universal recovery of original code, no password bypass, no guarantee
-of runtime behavior. Never commit client files or keys to this public repo.
-
-## Legacy V2 (60 tools)
-Run START.bat legacy or choose menu 05. Original docs remain below.
----
-# NexCore 2.0.0 — Universal Offline Edition
-
-Python CLI with 60 menu actions for individual files, folders, batch processing, authenticated NXC archives, common encrypted formats, Android builds and source analysis.
-
-## Quick start Windows
-Install Python 3.11/3.12. Clone this repository or download ZIP.
-Run setup.bat in CMD, then START.bat legacy. UPDATE.bat updates a Git clone.
-External Android and decompiler tools are optional and installed separately.
-
-## Documentation (Indonesian TXT)
-- [Start here](docs/00_MULAI_DISINI.txt)
-- [Windows installation](docs/01_INSTALL_WINDOWS.txt)
-- [Universal auto engine](docs/02_AUTO_ENGINE.txt)
-- [NXC security](docs/03_NXC_SECURITY.txt)
-- [Folder / ZIP / NXC to APK and AAB](docs/04_BUILD_ANDROID.txt)
-- [APK to ZIP, extraction, decompile, signing](docs/05_APK_TOOLS.txt)
-- [Other encryption formats](docs/06_OTHER_ENCRYPTION.txt)
-- [Archives and codecs](docs/07_ARCHIVE_CODECS.txt)
-- [System management](docs/08_SYSTEM_MANAGEMENT.txt)
-- [Exact menu reference 01–60](docs/09_MENU_01_60.txt)
-- [Troubleshooting](docs/10_TROUBLESHOOTING.txt)
-- [Offline operation and security](docs/11_OFFLINE_SECURITY.txt)
-- [Practical examples](docs/12_EXAMPLES.txt)
-- [Linux and macOS](docs/13_INSTALL_LINUX_MAC.txt)
-
-## Status
-All 60 menu labels map to CLI implementations or external tool adapters. Android build, external decryption and decompile compatibility depends on project, format, keys and installed toolchains. Core self-tests are provided; passing results and end-to-end external integrations have not been independently verified at upload time. No independent security audit. NXC v1 archive compatibility retained. No universal password bypass, no guarantee of exact decompiled source or unbreakable APK. No AI API fees. Initial installation and dependency acquisition may require internet.
+**Privacy:** The GitHub repository is public. Never commit client APKs, project files, reports, signing keys, passwords or backups. Audit on a local machine with authorized access only.

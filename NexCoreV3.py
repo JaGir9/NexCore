@@ -645,7 +645,7 @@ def build(ws, args):
     out = core.new_output(ws.name + "-build", ws)
     mode = args.signing or input("Signing / TTD [auto/original/test/custom/unsigned/dual/debug] (auto): ").strip().lower() or "auto"
     if mode == "auto":
-        candidate_count = len(key_candidates(ws / "PROJECT"))
+        candidate_count = len(key_candidates(ws / "PROJECT")) if mapping.get("kind") != "apktool-project" else 0
         expected_cert = mapping.get("original_certificates", [])
         if expected_cert and (args.keystore or candidate_count == 1):
             print("Original signing candidate found; final certificate must match. Password may be required.")
@@ -796,8 +796,8 @@ def build(ws, args):
                 if mode in ("test", "dual"):
                     key, alias = test_key(), "nexcore-test"
                 else:
-                    candidates = key_candidates(stage)
-                    print("Candidate keystores (authorized project only):")
+                    candidates = key_candidates(stage) if mapping.get("kind") != "apktool-project" else []
+                    print("Candidate keystores (authorized source handoff only; embedded APK material is not auto-selected):")
                     for k in candidates:
                         print(" -", k.relative_to(stage))
                     if mode == "original" and not expected:

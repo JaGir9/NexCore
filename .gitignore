@@ -39,3 +39,7 @@ SECURITY_*.txt
 BINARY_PRESERVATION.json
 *-backup-*/
 *-audit-*/
+
+# V3.3.1 local-only generated reports
+SECURITY_LAST_SUCCESS.json
+.audit-*

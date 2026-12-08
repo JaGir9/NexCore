@@ -1,3 +1,11 @@
+# V3.3.1 - Original preservation and defensive audit
+
+- Report Only remains default; audit stages, scoped comparisons, separate summary/critical/platform/review/coverage files and previous successful artifact comparisons.
+- Explicit platform manifest flags reviewed through XML/AAPT2; expanded review indicators for ads, privacy, authentication and crypto, no secret values or precise credential locators.
+- Candidate outputs audited before publication; optional stricter critical/incomplete/baseline policy.
+- Existing signing choices retained; packaged APK key material is not auto-selected.
+- Bilingual setup, usage, report interpretation and troubleshooting docs; tests for read-only audit, redaction, history and optional strict policy.
+
 # V3.3.0 - Initial implementation
 
 - Local redacted before/staged/after APK audits and indicator comparison.

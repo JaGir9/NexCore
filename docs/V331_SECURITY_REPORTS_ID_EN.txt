@@ -1,0 +1,93 @@
+NEXCORE V3.3.1 - SECURITY REPORTS / LAPORAN KEAMANAN
+=====================================================
+ID / EN
+
+Purpose / Tujuan:
+Read-only, local static review for authorized apps. It is not a method
+for extracting or using credentials, impersonating payment confirmation,
+bypassing subscriptions or accessing a live service.
+Audit lokal, baca-saja untuk aplikasi berizin. Tidak membuktikan bahwa
+transaksi dapat dimanipulasi. Tidak mengubah source atau isi aplikasi.
+
+REPORTS PER SCAN / LAPORAN SETIAP PEMERIKSAAN
+SECURITY_BEFORE: original APK archive.
+SECURITY_WORKSPACE: extracted buildable project + supported mapped assets.
+SECURITY_STAGED: actual staged project after user edits/re-encoding.
+SECURITY_AFTER_UNSIGNED: produced APK before signing.
+SECURITY_AFTER_<artifact>: actual unsigned/signed final candidate.
+Each scan has TXT and JSON plus:
+  _SUMMARY.txt   scope, indicator counts, limits, overall status
+  _CRITICAL.txt  suspected packaged key-material indicators
+  _PLATFORM.txt  explicit manifest settings; safe standard file path
+  _REVIEW.txt    high/review indicators and defensive recommendations
+  _COVERAGE.txt  attempted entries, bytes, skipped count and reasons
+
+SECURITY_COMPARISON_<artifact>: original-to-final APK comparison.
+SECURITY_PREVIOUS_<artifact>: last successful artifact of same variant.
+SECURITY_LAST_SUCCESS.json in workspace stores last successful reports,
+not a complete transaction history. Unique build folders keep old reports.
+SECURITY_POLICY.txt: Report Only or Strict.
+
+EXAMPLE / CONTOH (synthetic, not a real finding):
+  category: DEBUG_CONFIGURATION
+  severity: REVIEW
+  location: AndroidManifest.xml
+  recommendation: Review release build flags.
+
+  category: CREDENTIAL_CONFIGURATION
+  severity: HIGH
+  location: packaged-configuration-or-asset
+  recommendation: Review trusted source and rotate exposed credentials.
+Sensitive credential locations are intentionally coarse, not exact
+file names, source lines, offsets or values. Payment/auth markers are
+review prompts, not verified weaknesses. Public certificates are not
+private keys.
+
+COVERAGE / CAKUPAN
+Limits: 16 MiB per inspected entry, 256 MiB total scanned budget, 50,000
+entries, ZIP nesting depth 2. Budget, encrypted/invalid entries, traversal,
+manifest parsing and other read errors can mark scan incomplete.
+Only explicit supported manifest booleans are reviewed. Effective
+defaults, all resources and permissions are not established. APK
+compilation may transform strings, binary XML or resources.
+No general arbitrary encryption decryption, dynamic/runtime/server scan,
+dependency CVE feed, or MASVS certification. Scope APK vs WORKSPACE is
+different; compare only same schema and scope. Older schema 1 cannot be
+compared to schema 2; re-recover the original.
+Counts are per inspected component and rule, not number of distinct
+credentials or confirmed vulnerabilities. SAME_COUNT does not mean the
+same value or unchanged location. DECREASED is not proof of remediation;
+UNVERIFIED_DECREASE indicates limited coverage. NO_INDICATORS_DETECTED
+does not mean secure. Treat INCOMPLETE_REVIEW_REQUIRED as incomplete.
+
+POLICY / KEBIJAKAN
+Default REPORT_ONLY: no source modification or automatic secret removal;
+continue if structural, package, network and signing guards pass.
+Optional --strict-security: block publication on remaining critical
+indicators, incomplete coverage, or noncomparable baseline, including
+final candidate review. Do not distribute unresolved critical findings.
+A failed build may still contain diagnostic reports but no valid output.
+
+REMEDIATION / TINDAKAN
+- Private key/keystore indicator: review authorized source release
+  packaging, remove sensitive material from distribution, use legitimate
+  key-management and rotation procedures. Do not extract keys from
+  unrelated apps or publish credentials.
+- Credential/token indicators: review trusted development source,
+  use secure server-side storage, revoke/rotate exposed credentials
+  through the owner/provider. Avoid placing long-lived secrets in APKs.
+- Payment/purchase/reward: review authorized backend source and provider
+  official sandbox, validate purchases through supported server-side
+  mechanisms. No live payment tests or proof of exploit from markers.
+- Platform config: review debug, cleartext, backup and exported-component
+  decisions in your manifest and dependencies. Explicit exported
+  components and backup may be legitimate; validate context.
+- Privacy/ads/crypto/auth: review consent, minimization, secure storage,
+  SDK policies, official security documentation and authorized tests.
+
+LOCAL STORAGE / PENYIMPANAN
+Audit files are redacted; separate engineering inventories, host lists,
+tool logs, source, original APK and backups may still be confidential.
+Keep all reports private and never upload customer artifacts or keys
+to a public repo. No credential export, token decoding, active requests,
+or automatic fixes are performed by the audit engine.

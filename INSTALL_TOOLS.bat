@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-echo NexCore 3.1 - Optional tool installation / Instalasi alat opsional
+echo NexCore 3.3.1 - Optional tool installation / Instalasi alat opsional
 echo This uses WinGet official catalog and Android SDK Manager.
 echo Tidak ada pembaruan paksa. Periksa versi sesuai proyek.
 where winget >nul 2>&1
@@ -43,5 +43,5 @@ echo Android SDK CLI: https://developer.android.com/studio#command-tools
 echo Apktool: https://apktool.org/docs/install/
 echo Gradle wrapper or project-compatible Gradle: https://gradle.org/install/
 echo Open a NEW CMD after installing tools. Run START.bat doctor.
-echo See docs\V31_GUIDE_ID_EN.txt for exact setup and compatibility.
+echo See docs\V331_GUIDE_ID_EN.txt for exact setup and compatibility.
 endlocal
