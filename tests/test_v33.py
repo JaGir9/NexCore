@@ -15,9 +15,11 @@ class V33Tests(unittest.TestCase):
             a, b = p / "a.apk", p / "b.apk"
             sentinel = b"fixture-not-a-real-credential"
             with zipfile.ZipFile(a, "w") as z:
+                z.writestr("AndroidManifest.xml", b"<manifest><application/></manifest>")
                 z.writestr("assets/config.json", b'{"password":"' + sentinel + b'"}')
                 z.writestr("assets/fixture.jks", b"\xfe\xed\xfe\xed synthetic")
             with zipfile.ZipFile(b, "w") as z:
+                z.writestr("AndroidManifest.xml", b"<manifest><application/></manifest>")
                 z.writestr("assets/config.json", b'{"message":"safe"}')
             before, after = audit.apk(a), audit.apk(b)
             self.assertIn("CREDENTIAL_CONFIGURATION", audit.counts(before))

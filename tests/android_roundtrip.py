@@ -78,6 +78,10 @@ public class MainActivity extends android.app.Activity {
         ws = latest(output, "original-workspace-*")
         assert (ws / "RECOVERY_MAP.json").is_file()
         assert (ws / "REPORTS/SECURITY_BEFORE.json").is_file()
+        security_before = json.loads((ws / "REPORTS/SECURITY_BEFORE.json").read_text(encoding="utf-8"))
+        assert security_before["schema"] == 2 and security_before["scope"] == "APK"
+        assert security_before["manifest"]["status"] == "COMPILED_EXPLICIT_FLAGS_REVIEWED", security_before
+        assert (ws / "REPORTS/SECURITY_BEFORE_COVERAGE.txt").is_file()
         assert (ws / "REPORTS/SECURITY_WORKSPACE.json").is_file()
         mapping = json.loads((ws / "RECOVERY_MAP.json").read_text(encoding="utf-8"))
         assert mapping["original_apk_network"]["internet"] == online, mapping["original_apk_network"]
@@ -104,6 +108,9 @@ public class MainActivity extends android.app.Activity {
         run("apksigner", "verify", "--verbose", rebuilt)
         assert (rebuilt.parent / "SECURITY_AFTER_Original_Signed.json").is_file()
         assert (rebuilt.parent / "SECURITY_COMPARISON_Original_Signed.json").is_file()
+        assert (rebuilt.parent / "SECURITY_PREVIOUS_Original_Signed.json").is_file()
+        assert "REPORT_ONLY" in (rebuilt.parent / "SECURITY_POLICY.txt").read_text(encoding="utf-8")
+        assert (ws / "REPORTS/SECURITY_LAST_SUCCESS.json").is_file()
         report = json.loads((rebuilt.parent / "BINARY_PRESERVATION.json").read_text(encoding="utf-8"))
         assert "classes.dex" in report["dex_reassembled"], report
         with zipfile.ZipFile(rebuilt) as z:

@@ -29,7 +29,7 @@ import NexAudit as audit
 import NexHybrid as hybrid
 import NexProduct as product
 
-VERSION = "3.3.0"
+VERSION = "3.3.1"
 LIMIT = 32 * 1024 * 1024
 MAX_DEPTH = 24
 MAX_SCAN = 50000
@@ -557,6 +557,7 @@ def recover(p, args):
     (reports / "RECOVERY_HISTORY.txt").write_text("\n".join(lines), encoding="utf-8")
     project_report(ws, project, mapping)
     print("NETWORK:", mapping["network_baseline"]["mode"], "(static indicators only)")
+    print("SECURITY: REPORT_ONLY; see REPORTS/SECURITY_*.txt")
     print("WORKSPACE:", ws)
     print("Edit PROJECT or DECODED, then run stage 02. / Edit lalu jalankan tahap 02.")
     return ws
@@ -668,6 +669,8 @@ def build(ws, args):
         stop("Invalid signing mode")
     print("BUILD OUTPUT:", out)
     with tempfile.TemporaryDirectory(prefix="nexcore-stage-") as td:
+        pending = Path(td) / "pending-output"
+        pending.mkdir()
         stage = core.copy_project(ws / "PROJECT", Path(td) / "project")
         mapped_changes = apply_changes(ws, stage, mapping)
         network_after = network_snapshot(stage, mapping)
@@ -749,7 +752,10 @@ def build(ws, args):
         audit.write(out, "SECURITY_AFTER_UNSIGNED", raw_security)
         security_delta = audit.compare(mapping.get("apk_security_baseline"), raw_security)
         audit.write(out, "SECURITY_COMPARISON", security_delta)
-        if getattr(args, "strict_security", False) and (security_delta.get("new_critical_indicators") or raw_security["coverage"]["limited"] or not mapping.get("apk_security_baseline")):
+        security_mode = "STRICT" if getattr(args, "strict_security", False) else "REPORT_ONLY"
+        (out / "SECURITY_POLICY.txt").write_text("Mode: " + security_mode + "\nAudit does not modify source or APK contents.\n" + "Review findings before distribution. Runtime not tested.\n", encoding="utf-8")
+        print("SECURITY:", security_mode, raw_security["status"], "(static indicators only)")
+        if getattr(args, "strict_security", False) and audit.strict_reasons(mapping.get("apk_security_baseline"), raw_security):
             stop("Security review required; output not published")
         if kind == "apktool-project":
             with zipfile.ZipFile(raw) as z:
@@ -777,7 +783,7 @@ def build(ws, args):
                     stop("Original certificate mismatch")
             elif mode != "debug":
                 stop("Project produced signed APK; configure an unsigned release build first")
-            dest = out / ("Original_Signed.apk" if mode == "original" and expected else "Project_Signed.apk" if mode == "original" else "Debug.apk")
+            dest = pending / ("Original_Signed.apk" if mode == "original" and expected else "Project_Signed.apk" if mode == "original" else "Debug.apk")
             shutil.copy2(raw, dest)
         else:
             aligned = Path(td) / "aligned.apk"
@@ -808,23 +814,38 @@ def build(ws, args):
                     stop("Fork requires independent signing certificate")
                 if mode == "original" and signer_fingerprints(dest) != expected:
                     stop("Certificate mismatch: signed output not published")
-                shutil.copy2(dest, out / ("Original_Signed.apk" if mode == "original" else "Test_Signed.apk" if mode in ("test", "dual") else "Custom_Signed.apk"))
+                shutil.copy2(dest, pending / ("Original_Signed.apk" if mode == "original" else "Test_Signed.apk" if mode in ("test", "dual") else "Custom_Signed.apk"))
             if mode in ("unsigned", "dual"):
-                shutil.copy2(unsigned_ready, out / "Release_Unsigned.apk")
+                shutil.copy2(unsigned_ready, pending / "Release_Unsigned.apk")
+        verified_signers = {}
+        final_reports = {}
+        candidates = sorted(pending.glob("*.apk"))
+        if not candidates:
+            stop("No APK produced")
+        for apk in candidates:
+            verified_signers[apk.name] = [] if apk.name == "Release_Unsigned.apk" else signer_fingerprints(apk)
+            final_audit = audit.apk(apk)
+            final_reports[apk.name] = final_audit
+            audit.write(out, "SECURITY_AFTER_" + apk.stem, final_audit)
+            audit.write(out, "SECURITY_COMPARISON_" + apk.stem, audit.compare(mapping.get("apk_security_baseline"), final_audit))
+            audit.write(out, "SECURITY_PREVIOUS_" + apk.stem, audit.compare(audit.previous(ws / "REPORTS", apk.name), final_audit))
+            if getattr(args, "strict_security", False) and audit.strict_reasons(mapping.get("apk_security_baseline"), final_audit):
+                stop("Final APK security review required; output not published")
+        # Publish only once all selected APKs have passed structure/signature checks
+        # and optional strict policy. Report Only never changes application content.
+        for apk in candidates:
+            shutil.copy2(apk, out / apk.name)
     apks = sorted(out.glob("*.apk"))
-    verified_signers = {}
-    for apk in apks:
-        verified_signers[apk.name] = [] if apk.name == "Release_Unsigned.apk" else signer_fingerprints(apk)
-    for apk in apks:
-        final_audit = audit.apk(apk)
-        audit.write(out, "SECURITY_AFTER_" + apk.stem, final_audit)
-        audit.write(out, "SECURITY_COMPARISON_" + apk.stem, audit.compare(mapping.get("apk_security_baseline"), final_audit))
     network.signing_report(out, mapping.get("original_certificates", []), verified_signers, mode)
     (out / "SHA256.txt").write_text("".join(core.digest(p) + "  " + p.name + "\n" for p in apks), encoding="utf-8")
     (out / "BUILD_REPORT.txt").write_text("Build complete / Build selesai\nNetwork audit: " + network_delta["status"] + "\nServer acceptance: NOT_TESTED\nPackage: " + observed_package + "\nBaseline: " + str(baseline) + "\nMapped changed assets: " + str(len(mapped_changes)) + "\nSigning: " + mode + "\nOriginal certificate comparison: " + ("available" if expected else "not available") +
         "\nSigned output verified cryptographically where applicable; runtime not tested.\nUnsigned APK is not installable.\n", encoding="utf-8")
     if mode == "original" and not expected:
         print("WARNING: project signing used; original certificate not independently matched.")
+    try:
+        audit.remember(ws / "REPORTS", out.name, final_reports)
+    except (OSError, ValueError, TypeError):
+        print("WARNING: audit history could not be saved; version reports remain in build output.")
     print("OUTPUT:", out)
     if baseline:
         (ws / "REPORTS" / "BASELINE_RESULT.txt").write_text("Build passed (static checks only)\nOutput: " + str(out) + "\n", encoding="utf-8")
@@ -932,7 +953,8 @@ def tests():
                 with self.assertRaises(core.NexError):
                     within(Path(td), "../escape")
     suite = unittest.TestSuite([unittest.defaultTestLoader.loadTestsFromTestCase(CodecTests)])
-    from tests import test_network, test_v33
+    from tests import test_network, test_v33, test_v331
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_v331))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_v33))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_network))
     return unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful()
@@ -1022,7 +1044,7 @@ def main():
     parser.add_argument("--signing", choices=["auto", "original", "debug", "test", "custom", "unsigned", "dual"])
     parser.add_argument("--keystore")
     parser.add_argument("--target-package")
-    parser.add_argument("--strict-security", action="store_true", help="Stop on new critical indicators, incomplete scan or missing APK baseline")
+    parser.add_argument("--strict-security", action="store_true", help="Optional: stop on critical indicators, incomplete scan or non-comparable APK baseline; default Report Only")
     parser.add_argument("--full-rebuild", action="store_true", help="Disable original DEX reuse")
     parser.add_argument("--alias")
     parser.add_argument("--signing-env", action="store_true", help="Use explicitly provided NEXCORE_KS_PASS and NEXCORE_KEY_PASS; never logged")
@@ -1063,8 +1085,8 @@ def main():
             return 0
         while True:
             print("\nNEXCORE " + VERSION + " | UNIVERSAL REVERSIBLE ENGINE")
-            print("01. Full Auto Recovery / Bongkar")
-            print("02. Full Auto Rebuild / Build ulang")
+            print("01. Full Auto Recovery + Report Only Audit / Bongkar")
+            print("02. Full Auto Rebuild + Report Only Audit / Build ulang")
             print("03. Product fork / Salin produk independen")
             print("04. Create offline web app / Buat source baru")
             print("05. Security audit / Audit lokal")
