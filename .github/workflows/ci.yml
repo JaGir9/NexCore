@@ -80,7 +80,7 @@ jobs:
           if-no-files-found: ignore
 
   installer-full-windows:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[full-test]')
     runs-on: windows-latest
     timeout-minutes: 120
     steps:

@@ -1,3 +1,10 @@
+# V3.3.3 - Full automatic Windows toolchain
+
+- Full native Windows profile default; Git, Node/npm, GnuPG, OpenSSL, age, bundletool, objdump, Python decompilers, Flutter/Dart Android cache.
+- Fixed Windows Zipalign probe and ZIP separator validation; added regression tests.
+- Current install guide replaces manual Android Studio/PATH instructions. setup.bat and INSTALL_TOOLS.bat delegate to full installer.
+- Buildozer Linux-only; no forced WSL or universal project compatibility. Existing recovery, signing and audit policy unchanged.
+
 # V3.3.2 - Smart automatic Windows installer
 
 - Auto detection/bootstrap and verified portable baseline packages, one explicit license consent, check-only/repair/offline modes, isolated process environment and installation reports.

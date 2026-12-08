@@ -22,6 +22,6 @@ Daftar direktori output terbaru. Build log disimpan di dalam output.
 58 VERIFY CHECKSUM
     python NexCore.py verify-checksum app.apk --expected HASH_64_HEX
 Gunakan checksum dari sumber tepercaya. Hash saja bukan tanda tangan.
-UPDATE Windows: UPDATE.bat atau git pull --ff-only lalu setup.bat.
+UPDATE Windows V3.3.3: UPDATE.bat -Yes (persetujuan lisensi).
 Update dari ZIP: download dan ekstrak ke folder baru, setup kembali.
 Output default di luar repo. Jangan hapus file kunci/backup saat update.

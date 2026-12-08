@@ -143,8 +143,10 @@ def decompilers(i):
 
 def stable_flutter(data):
     current=data["current_release"]["stable"]
-    rel=next(x for x in data["releases"] if x.get("hash")==current and
-             x.get("channel")=="stable" and x.get("dart_sdk_arch","x64")=="x64")
+    rel=next((x for x in data["releases"] if x.get("hash")==current and
+             x.get("channel")=="stable" and x.get("dart_sdk_arch","x64")=="x64"),None)
+    if not rel:
+        raise InstallError("Flutter manifest has no matching stable Windows x64 release")
     archive=rel["archive"]
     if not re.fullmatch(r"stable/windows/flutter_windows_[A-Za-z0-9_.+-]+-stable\.zip",archive):
         raise InstallError("Unexpected Flutter stable Windows archive")

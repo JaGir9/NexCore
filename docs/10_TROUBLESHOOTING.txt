@@ -1,7 +1,7 @@
 NEXCORE | TROUBLESHOOTING
 =========================
-Python not found: instal Python, centang PATH, buka CMD baru.
-Module not found: setup.bat, pastikan menggunakan .venv.
+Python not found: INSTALL.bat -Repair -Yes setelah menyetujui lisensi; cek WinGet/App Installer.
+Module not found: INSTALL.bat -Repair -Yes; jalankan START.bat.
 Self-test gagal: baca traceback, jangan gunakan hasil sebagai backup tunggal.
 SDK not found: periksa ANDROID_HOME dan SDK Manager.
 Java/Gradle incompatible: gunakan versi yang diminta proyek.
@@ -9,7 +9,7 @@ No supported project root: ZIP/folder tidak berisi proyek valid.
 No APK output: cek task dan build.log, flavor/split mungkin perlu adaptasi.
 APK verify gagal: APK unsigned/rusak, periksa signing proyek.
 AAB tidak ditemukan: framework tidak menghasilkan bundle atau task gagal.
-Tool not found: instal alat opsional, tambah PATH, buka CMD baru.
+Tool not found: cek INSTALL_REPORT.txt, jalankan INSTALL.bat -Repair -Yes. Tool Linux-only dan dependensi proyek khusus dikecualikan.
 Wrong password / InvalidTag: periksa password dan file asli; tidak ada bypass.
 OpenSSL failure: periksa cipher, KDF, iter, digest, salt dan base64.
 OpenSSL success: CBC bukan authenticated encryption; validasi hasil.

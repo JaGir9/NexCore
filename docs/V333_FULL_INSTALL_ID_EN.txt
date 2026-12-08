@@ -1,0 +1,132 @@
+NEXCORE V3.3.3 — FULL AUTOMATIC WINDOWS TOOLCHAIN
+=================================================
+PANDUAN TERKINI / CURRENT INSTALLATION GUIDE
+
+01. TUJUAN
+Satu installer menyiapkan tool Windows x64 yang didukung profil Full.
+Tidak perlu Android Studio, emulator atau AI API. Recovery, manual edit,
+hybrid rebuild, signing dan audit Report Only tetap seperti V3.3.1.
+Installer tidak mengedit APK/source/kredensial atau aturan audit.
+Buildozer memerlukan Linux; WSL tidak diaktifkan/dipasang paksa.
+
+02. PERSYARATAN
+Windows 10/11 x64, PowerShell, internet saat setup pertama, ruang kosong
+memadai untuk SDK, Flutter, Gradle dan cache (disarankan puluhan GB).
+Gunakan folder pendek, mis. D:\NexCore, untuk mengurangi masalah path.
+WinGet/App Installer diperlukan untuk paket yang belum tersedia.
+Izin administrator, lisensi dan kebijakan organisasi tetap berlaku.
+Paket publisher dapat berubah; jaringan dan kompatibilitas bisa gagal.
+
+03. INSTALL DARI ZIP (GIT BELUM ADA PUN BOLEH)
+Unduh ZIP resmi:
+https://github.com/JaGir9/NexCore/archive/refs/heads/nexcore-v3.3.3.zip
+Ekstrak, periksa source installer dan lisensi, buka CMD di folder itu.
+    INSTALL.bat
+atau setelah menyetujui semua lisensi yang berlaku:
+    INSTALL.bat -Yes
+Installer mencari Python 3.11/3.12 x64; jika kurang mencoba Python 3.12
+via WinGet. Git dipasang jika diperlukan profil Full.
+Tidak perlu menjalankan setup.bat lagi. Bila WinGet tidak tersedia,
+paket yang memerlukannya mungkin gagal; periksa NOT_READY.
+Android SDK license: https://developer.android.com/studio/terms
+Lisensi paket WinGet/publisher serta izin Windows tetap harus disetujui.
+Default meminta persetujuan awal; -Yes adalah persetujuan eksplisit,
+bukan bypass lisensi.
+
+04. INSTALL DARI GIT (GIT SUDAH ADA)
+    git clone -b nexcore-v3.3.3 https://github.com/JaGir9/NexCore.git NexCore-V333
+    cd NexCore-V333
+    INSTALL.bat -Yes
+    START.bat
+Jika belum menyetujui lisensi, gunakan INSTALL.bat tanpa -Yes.
+
+05. PROFIL FULL WINDOWS — DEFAULT
+Otomatis mendeteksi, menggunakan tool sehat, memasang yang kurang,
+dan memeriksa ulang:
+  Python 3.11/3.12 x64; virtual environment; requirements.txt
+  JDK 17 (java, javac, keytool, tool JDK)
+  Android CLI SDK, platform-tools/ADB, API 35, Build Tools 34+35
+  AAPT2, APKSigner, Zipalign, SDK Manager
+  Apktool 2.12.1 (atau kompatibel), JADX 1.5.2 (atau kompatibel)
+  Gradle 8.9 untuk template WebView
+  7-Zip, Git, Node.js/npm, GnuPG/Gpg4win dengan pinentry
+  OpenSSL 3, age, LLVM/GNU objdump, Bundletool 1.18.2
+  uncompyle6 dan decompyle3 (hanya bytecode didukung upstream)
+  Flutter stable Windows x64, Dart dan Android precache
+Buildozer bukan executable Windows native. Tidak mengaktifkan WSL,
+mengubah boot/virtualisasi, atau memasang Linux tanpa persetujuan.
+SDK/API/NDK/Gradle khusus dan dependency proyek lain bisa diperlukan.
+Flutter memakai stable x64 dari manifest resmi; proyek bisa membutuhkan
+versi Flutter/JDK/SDK berbeda. Tidak meng-upgrade tool sehat paksa.
+
+06. MODE
+    INSTALL.bat                  Full Windows (default, satu consent)
+    INSTALL.bat -Yes             Full Windows, pre-approved
+    INSTALL.bat -CheckOnly       cek tanpa instalasi, buat laporan
+    INSTALL.bat -Repair -Yes     cek dan pasang yang kurang
+    INSTALL.bat -Offline         verifikasi tool yang telah tersedia
+    INSTALL.bat -CoreOnly -Yes   profil minimal APK/Android, opsional
+    UPDATE.bat -Yes              update branch aktif dan installer
+setup.bat dan INSTALL_TOOLS.bat adalah alias installer yang sama.
+CheckOnly/Offline tidak memasang paket eksternal. Offline bukan bundel
+installer tanpa internet; build Gradle/Flutter/Node pertama mungkin
+masih membutuhkan dependency/cache proyek. CoreOnly bukan default.
+
+07. KEAMANAN DAN ISOLASI
+Tool portable di .nexcore-tools; Python packages di .venv.
+SHA-256 diverifikasi untuk download portable dari publisher/metadata resmi.
+WinGet, sdkmanager, pip dan Flutter memakai mekanisme resmi masing-
+masing; bukan verifikasi independen semua paket transitif.
+Tool yang tersedia dan lulus probe digunakan kembali.
+Tidak mengganti PATH global secara paksa; START.bat memuat environment
+proses lokal. WinGet dapat mengubah PATH sesuai kebijakan resmi paket,
+atau meminta izin administrator. Tidak menghapus tool global.
+Installer menyimpan versi lokal yang tergantikan dengan suffix -previous.
+Jangan menaruh .nexcore-tools, APK pelanggan, source, password, keystore,
+laporan, atau backup dalam Git. Repo publik.
+
+08. HASIL DAN VALIDASI
+    .nexcore-tools\INSTALL_REPORT.txt
+    .nexcore-tools\INSTALL_REPORT.json
+    .nexcore-tools\environment.json
+READY_FULL_WINDOWS = probe profil Full native Windows dan self-test
+lulus. Ini bukan bukti semua APK bisa dibangun/berjalan.
+READY_CORE = profil minimal dipilih dan lulus.
+NOT_READY = ada kebutuhan wajib gagal.
+NOT_APPLICABLE = tool Linux-only seperti Buildozer.
+Jika bootstrap berhenti sebelum laporan tersedia, baca pesan CMD.
+Jangan menonaktifkan checksum, antivirus atau policy organisasi.
+
+09. MULAI MENGGUNAKAN
+    START.bat doctor
+    START.bat self-test
+    START.bat
+01 Recover; 06 Baseline; edit PROJECT/DECODED sendiri; 02 Rebuild.
+03 Product Fork berizin; 04 offline WebView source; 05 audit lokal;
+07 backup; 08 generate signing key; 09 60 fitur legacy; 10 doctor;
+11 self-test; 00 exit.
+Adapter AAB memakai bundletool yang dipasang jika tersedia; tetap
+memerlukan otorisasi dan validasi signing.
+Signing dengan keystore sah. Audit tidak memperbaiki source otomatis.
+Nilai rahasia tidak diekspor. Baca docs/V331_GUIDE_ID_EN.txt untuk engine.
+
+10. TROUBLESHOOTING
+Jalankan INSTALL.bat -Repair -Yes setelah menyetujui lisensi.
+Jika WinGet hilang, Windows App Installer mungkin perlu diperbaiki
+sesuai kebijakan perangkat. Proxy, firewall, izin, perubahan paket,
+disk penuh, path panjang dan versi proyek khusus dapat menyebabkan
+gagal. Laporkan error spesifik. Jangan nonaktifkan proteksi.
+Runtime APK tetap perlu diuji di perangkat uji milik sendiri.
+
+ENGLISH SUMMARY
+Full native Windows profile is the default. Download ZIP or clone the
+branch, run INSTALL.bat after approving package/SDK terms, then START.bat
+after READY_FULL_WINDOWS. Existing tools are reused; missing supported
+tools are installed from official sources. Portable checksums verified.
+CheckOnly/Offline do not install external packages; Repair retries missing
+or incompatible components. -CoreOnly selects minimal profile.
+Buildozer requires Linux and no OS/WSL change is automatic.
+First installation and first project dependency resolution require internet.
+Successful tool probes do not prove every APK or adapter works.
+See installation reports and actual GitHub Actions results.
+Never publish private artifacts or signing keys.

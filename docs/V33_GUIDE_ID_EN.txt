@@ -1,3 +1,6 @@
+CATATAN V3.3.3 / CURRENT INSTALLATION NOTICE
+Historical documentation. For Windows installation use INSTALL.bat and docs/V333_FULL_INSTALL_ID_EN.txt. Do not follow old manual installation steps. Engine usage remains relevant where compatible.
+
 NEXCORE V3.3.0 - INITIAL ULTIMATE ENGINEERING IMPLEMENTATION
 INDONESIA / ENGLISH
 

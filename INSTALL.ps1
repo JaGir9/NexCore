@@ -42,7 +42,7 @@ function Find-CompatiblePython {
 }
 try {
     if ($CheckOnly -and $Repair) { throw 'CheckOnly and Repair are mutually exclusive.' }
-    if (-not $CheckOnly -and -not $Yes) {
+    if (-not $CheckOnly -and -not $Offline -and -not $Yes) {
         Write-Host 'NexCore V3.3.3: install only missing/incompatible tools; keep other installations.'
         Write-Host 'Default FULL Windows profile: Android, Flutter, Node, Git, Gpg4win, OpenSSL, age, bundletool, LLVM, Python decompilers and archives.'
         Write-Host 'Sources: WinGet, Adoptium, Android SDK, official GitHub releases, Flutter, Gradle and PyPI.'

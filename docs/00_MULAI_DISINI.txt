@@ -1,3 +1,6 @@
+PANDUAN INSTALL TERKINI: V333_FULL_INSTALL_ID_EN.txt
+Panduan versi lama hanya referensi historis; jangan ulangi instalasi manual.
+
 NEXCORE 2.0.0 | PRIVATE DEVELOPER EDITION
 ========================================
 Tujuan: satu script utama Python, menu terminal, file satuan/folder/batch,
@@ -19,7 +22,7 @@ URUTAN BACA
 12_EXAMPLES.txt               latihan dari awal
 13_INSTALL_LINUX_MAC.txt      instalasi selain Windows
 
-Quick start Windows: jalankan setup.bat, lalu START.bat.
+Quick start Windows V3.3.3: INSTALL.bat -Yes (setelah persetujuan lisensi), lalu START.bat.
 Akses CLI: aktifkan .venv dengan .venv\Scripts\activate.bat.
 Output default: %USERPROFILE%\.nexcore\output.
 Setiap operasi menulis ke subfolder unik. File sumber tidak dihapus.

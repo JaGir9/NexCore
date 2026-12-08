@@ -214,7 +214,7 @@ class Installer:
                 raise InstallError("post-install validation failed")
             self.mark(name, "INSTALLED", path, required)
             return path
-        except (OSError, ValueError, InstallError, subprocess.SubprocessError, zipfile.BadZipFile) as e:
+        except (OSError, ValueError, KeyError, InstallError, subprocess.SubprocessError, zipfile.BadZipFile) as e:
             self.mark(name, "FAILED", str(e), required)
             return None
 
@@ -446,4 +446,6 @@ def main():
         return i.save()
 
 if __name__=="__main__":
+    # Preserve the same exception class for the extended installer.
+    sys.modules["NexInstall"] = sys.modules[__name__]
     raise SystemExit(main())

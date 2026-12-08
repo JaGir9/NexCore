@@ -69,6 +69,8 @@ class InstallerTests(unittest.TestCase):
         self.assertEqual(stable_flutter(data)[1],h)
         data["releases"][0]["archive"]="../evil.zip"
         with self.assertRaises(installer.InstallError): stable_flutter(data)
+        data["releases"]=[]
+        with self.assertRaises(installer.InstallError): stable_flutter(data)
 
 if __name__=="__main__":
     unittest.main()
