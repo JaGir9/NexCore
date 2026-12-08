@@ -4,7 +4,6 @@ Use INSTALL.bat, which obtains consent before any third-party installations.
 from __future__ import annotations
 import argparse
 import hashlib
-import importlib.metadata
 import json
 import os
 from pathlib import Path
@@ -183,7 +182,7 @@ class Installer:
     def use(self, path):
         p = str(Path(path).parent.resolve())
         if p not in self.paths:
-            self.paths.append(p)
+            self.paths.insert(0,p)
         prepend(self.env, [p])
 
     def find(self, name, candidates, args, regex=None, codes=(0,)):
@@ -217,7 +216,8 @@ class Installer:
         # Reuse valid venv, never delete user environments automatically.
         def compatible():
             return probe(VENV, ["-c","import sys;sys.exit(0 if sys.version_info[:2] in ((3,11),(3,12)) else 1)"])
-        if not compatible():
+        existed = compatible()
+        if not existed:
             if self.args.check_only or self.args.offline:
                 self.mark("Python environment", "MISSING")
                 return False
@@ -228,7 +228,7 @@ class Installer:
             if p.returncode or not compatible():
                 self.mark("Python environment", "FAILED", "venv creation failed")
                 return False
-        self.mark("Python environment", "ALREADY_READY", VENV)
+        self.mark("Python environment", "ALREADY_READY" if existed else "INSTALLED", VENV)
         def deps_ok():
             return probe(VENV,["-c",REQ_CHECK]) and probe(VENV,["-m","pip","check"])
         if not deps_ok():
@@ -293,7 +293,7 @@ class Installer:
             return None
         def verified(root):
             b = root/"build-tools/35.0.0"
-            return (manager(root) and (root/"platforms/android-35/android.jar").is_file()
+            return (manager(root) and probe(manager(root),["--version"],r"\d+",env=self.env) and (root/"platforms/android-35/android.jar").is_file()
                     and (root/"build-tools/34.0.0/aapt2.exe").is_file()
                     and probe(b/"aapt2.exe",["version"],r"aapt",env=self.env)
                     and probe(b/"apksigner.bat",["version"],r"\d+\.\d+",env=self.env)
@@ -420,7 +420,10 @@ def main():
     p.add_argument("--check-only",action="store_true")
     p.add_argument("--offline",action="store_true")
     p.add_argument("--repair",action="store_true")
+    p.add_argument("--approved",action="store_true",help=argparse.SUPPRESS)
     args=p.parse_args()
+    if not args.check_only and not args.offline and not args.approved:
+        p.error("Run INSTALL.bat and explicitly authorize the required package/SDK licenses.")
     if os.name!="nt" or sys.version_info[:2] not in ((3,11),(3,12)) or sys.maxsize<=2**32:
         p.error("Windows x64 Python 3.11/3.12 required")
     i=Installer(args)

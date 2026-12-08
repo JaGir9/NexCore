@@ -15,8 +15,10 @@ function Find-CompatiblePython {
     $launcher = Get-Command py.exe -ErrorAction SilentlyContinue
     if ($launcher) {
         foreach ($v in @('-3.12','-3.11')) {
-            $p = & $launcher.Source $v -c "import sys; print(sys.executable)" 2>$null
-            if ($LASTEXITCODE -eq 0 -and $p) { $candidates += [string]($p | Select-Object -Last 1) }
+            try {
+                $p = & $launcher.Source $v -c "import sys; print(sys.executable)" 2>$null
+                if ($LASTEXITCODE -eq 0 -and $p) { $candidates += [string]($p | Select-Object -Last 1) }
+            } catch { continue }
         }
     }
     foreach ($version in @('Python312','Python311')) {
@@ -29,8 +31,10 @@ function Find-CompatiblePython {
     }
     foreach ($p in ($candidates | Select-Object -Unique)) {
         if (Test-Path -LiteralPath $p -PathType Leaf) {
-            & $p -c "import sys,struct; sys.exit(0 if sys.version_info[:2] in ((3,11),(3,12)) and struct.calcsize('P')==8 else 1)" 2>$null
-            if ($LASTEXITCODE -eq 0) { return $p }
+            try {
+                & $p -c "import sys,struct; sys.exit(0 if sys.version_info[:2] in ((3,11),(3,12)) and struct.calcsize('P')==8 else 1)" 2>$null
+                if ($LASTEXITCODE -eq 0) { return $p }
+            } catch { continue }
         }
     }
     return $null
@@ -60,6 +64,7 @@ try {
     }
     if (-not $python) { throw 'Compatible 64-bit Python 3.11/3.12 not found. No Python installer was run in check/offline mode.' }
     $flags = @()
+    if (-not $CheckOnly -and -not $Offline) { $flags += "--approved" }
     if ($CheckOnly) { $flags += '--check-only' }
     if ($Offline) { $flags += '--offline' }
     if ($Repair) { $flags += '--repair' }

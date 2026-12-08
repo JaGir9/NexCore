@@ -1,0 +1,106 @@
+NEXCORE 3.3.2 - SMART AUTOMATIC INSTALLER
+=====================================
+Windows x64 / Bahasa Indonesia + English
+
+1. PERSIAPAN / PREREQUISITES
+Windows 10/11 x64, PowerShell, internet for first installation, enough
+storage (several GB; project caches may need more). Git required only
+for git clone/update; ZIP extraction works without Git. If Python is
+missing and WinGet works, bootstrap installs Python 3.12 user scope.
+Otherwise install Python 3.11/3.12 x64 from https://www.python.org/.
+No Android Studio, emulator or AI API required. WinGet/Windows may
+require administrator approval for certain packages. License agreements
+must be read and authorized by the user. Android SDK terms:
+https://developer.android.com/studio/terms
+
+2. INSTALL / INSTALASI
+git clone -b nexcore-v3.3.2 https://github.com/JaGir9/NexCore.git NexCore-V332
+cd NexCore-V332
+INSTALL.bat
+Accept the single initial installation/license prompt if you agree.
+Then automatic detection, installation of missing/incompatible supported
+tools, configuration and checks run. No repeated NexCore prompts.
+If you already read and accept the applicable licenses:
+INSTALL.bat -Yes
+This switch is explicit authorization, not a license bypass.
+Windows may still prompt for permissions or block untrusted scripts.
+The launcher requests RemoteSigned policy for its own PowerShell process;
+it never disables machine policy. If policy blocks a script, review the
+source and use a trusted Git checkout or ask your administrator.
+
+3. MODES / PILIHAN
+INSTALL.bat             default auto; one consent
+INSTALL.bat -Yes        noninteractive after license authorization
+INSTALL.bat -CheckOnly  no package installation or environment replacement;
+                        report only; Python must already exist
+INSTALL.bat -Repair     re-probe and reinstall missing/incompatible tools,
+                        preserve replaced local directories
+INSTALL.bat -Repair -Yes
+INSTALL.bat -Offline    no external installation; checks existing local tools
+INSTALL.bat -CheckOnly -Offline
+Offline does not restore missing packages; complete online setup first.
+Project Gradle/plugin dependencies may still need first build internet.
+Repair does not uninstall global packages or force reinstall healthy tools.
+
+4. SCOPE / CAKUPAN
+Required core baseline: Python 3.11/3.12 x64, virtual environment, Python
+requirements, JDK 17 (Java/Javac/Keytool), Android CLI SDK, API 35,
+Build Tools 34.0.0 and 35.0.0, platform tools/ADB, Apktool, JADX,
+Gradle 8.9 for the existing WebView template. Existing compatible tools
+are reused. 7-Zip is optional; install through WinGet when available.
+Other project-specific tools and legacy adapters such as Flutter, Node,
+Buildozer, NDK, additional SDK/API and custom Gradle wrappers are not
+installed automatically. Respect original project version requirements.
+No guarantee for every APK or every Gradle project.
+
+5. LOCAL TOOL ISOLATION / LOKASI
+.nexcore-tools/ contains downloaded archives, portable tools and
+environment.json. .venv contains Python dependencies. START.bat reads
+the environment and prepends selected directories to its child process
+only. No global PATH replacement, no deletion of user installations.
+An incompatible local tool tree is preserved with a -previous suffix.
+Published SHA-256 is verified before portable downloads are extracted or
+used; Adoptium metadata and Gradle publisher checksum are fetched over
+HTTPS. WinGet and SDK Manager handle their own package installation
+validation; pip resolves requirements. No claim of independent
+verification of every transitive package.
+
+6. REPORT / LAPORAN
+.nexcore-tools/INSTALL_REPORT.txt
+.nexcore-tools/INSTALL_REPORT.json
+ALREADY_READY: compatible executable/package already available.
+INSTALLED: installed and passed tool probes.
+MISSING/FAILED: unavailable or failed; read report.
+READY_CORE: supported baseline and self-tests passed.
+READY_CORE_OPTIONAL_MISSING: baseline passed; optional tool unavailable.
+NOT_READY: one or more required checks failed; fix and rerun.
+The bootstrap can stop before the Python report exists (e.g. Python
+missing in CheckOnly). Reports are local; do not publish client data.
+
+7. RUN / JALANKAN
+START.bat doctor
+START.bat self-test
+START.bat
+01 recover; 06 baseline; edit PROJECT/DECODED manually; 02 rebuild.
+No changes to original-preservation, security audit or signing logic.
+Read docs/V331_GUIDE_ID_EN.txt for all engine operations and signing.
+04 creates an offline WebView template (source only); compile with menu
+01/02 and compatible Android Gradle dependencies. First build can need
+internet even if the final application runs offline.
+
+8. UPDATE / TROUBLESHOOT
+UPDATE.bat -Yes pulls current branch (fast-forward only) and runs installer.
+Use fresh clone to switch major branches. Keep workspaces and legitimate
+signing keys outside Git. Never publish reports, tools, client files or keys.
+- Python missing and WinGet absent: install x64 Python manually, rerun.
+- SDK licenses/restricted network: read terms, authorize, check proxy/firewall;
+  don't circumvent organizational policies.
+- Hash mismatch: download refused; do not disable verification; use official
+  release or compatible existing tool and report the issue.
+- Required tool failed: rerun Repair; check disk, OS, tool versions, proxy,
+  Windows permissions and antivirus notifications. Do not disable security.
+- Not ready: don't treat partial setup as verified.
+- READY_CORE is not proof a particular app runs, a real device test or all
+  60 legacy adapters work. Use original baseline and controlled tests.
+
+All existing V3.3.1 audit safeguards and limitations remain.

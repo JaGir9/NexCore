@@ -1,0 +1,64 @@
+import hashlib
+import json
+import os
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+import NexInstall as installer
+import NexLaunch
+
+class InstallerTests(unittest.TestCase):
+    def test_cached_verified_download(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            raw=b"synthetic release"
+            h=hashlib.sha256(raw).hexdigest()
+            cached=root/(h+"-tool.zip")
+            cached.write_bytes(raw)
+            with patch("urllib.request.urlopen",side_effect=AssertionError("network prohibited")):
+                self.assertEqual(installer.download("https://example.invalid/tool.zip",h,root),cached)
+            with self.assertRaises(installer.InstallError):
+                installer.download("https://example.invalid/tool.zip","invalid",root)
+    def test_archive_validation(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            for entry in ("../escape.txt","a/../../escape.txt","CON.txt","x\\bad.txt"):
+                archive=root/"bad.zip"
+                with zipfile.ZipFile(archive,"w") as z:
+                    z.writestr(entry,b"x")
+                with self.assertRaises(installer.InstallError):
+                    installer.safe_extract(archive,root/"out")
+            archive=root/"good.zip"
+            with zipfile.ZipFile(archive,"w") as z:
+                z.writestr("tool/bin/ok.bat","fixture")
+            installer.put_zip(archive,root/"tool","bin/ok.bat")
+            self.assertTrue((root/"tool/bin/ok.bat").is_file())
+    def test_environment_is_process_local(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            config=root/".nexcore-tools"
+            config.mkdir()
+            java=root/"java"
+            sdk=root/"sdk"
+            java.mkdir()
+            sdk.mkdir()
+            (config/"environment.json").write_text(json.dumps({"paths":[str(java),str(sdk)],"JAVA_HOME":str(java),"ANDROID_HOME":str(sdk)}))
+            original={"PATH":"old"}
+            env=NexLaunch.environment(root,original)
+            self.assertEqual(original,{"PATH":"old"})
+            self.assertEqual(env["ANDROID_SDK_ROOT"],str(sdk))
+            self.assertIn(str(java),env["PATH"].split(os.pathsep))
+    def test_missing_check_does_not_install(self):
+        args=type("Args",(),{"check_only":True,"offline":False,"repair":False})()
+        i=installer.Installer(args)
+        self.assertIsNone(i.step("missing",lambda:None,lambda:self.fail("unexpected install")))
+        self.assertEqual(i.rows[-1]["status"],"MISSING")
+    def test_ready_existing_not_reinstalled(self):
+        args=type("Args",(),{"check_only":False,"offline":False,"repair":False})()
+        i=installer.Installer(args)
+        self.assertEqual(i.step("found",lambda:Path("tool"),lambda:self.fail("unexpected install")),Path("tool"))
+        self.assertEqual(i.rows[-1]["status"],"ALREADY_READY")
+if __name__=="__main__":
+    unittest.main()

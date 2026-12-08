@@ -1,3 +1,9 @@
+# V3.3.2 - Smart automatic Windows installer
+
+- Auto detection/bootstrap and verified portable baseline packages, one explicit license consent, check-only/repair/offline modes, isolated process environment and installation reports.
+- Core engine unchanged except version label. Existing audit and signing safeguards retained.
+- Installer unit tests and Windows integration workflow. See actual Actions results; no universal project dependency support.
+
 # V3.3.1 - Original preservation and defensive audit
 
 - Report Only remains default; audit stages, scoped comparisons, separate summary/critical/platform/review/coverage files and previous successful artifact comparisons.

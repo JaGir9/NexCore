@@ -1,3 +1,32 @@
+# NexCore V3.3.2 - Smart Automatic Installer
+
+This release adds an automatic Windows x64 setup layer, not changes to the V3.3.1 recovery/rebuild/signing/security engine (version label only).
+
+[Complete automatic installer guide (ID/EN)](docs/V332_INSTALLER_ID_EN.txt) | [Engine guide](docs/V331_GUIDE_ID_EN.txt) | [Download ZIP](https://github.com/JaGir9/NexCore/archive/refs/heads/nexcore-v3.3.2.zip) | [CI results](https://github.com/JaGir9/NexCore/actions?query=branch%3Anexcore-v3.3.2)
+
+```bat
+git clone -b nexcore-v3.3.2 https://github.com/JaGir9/NexCore.git NexCore-V332
+cd NexCore-V332
+INSTALL.bat
+START.bat
+```
+
+One initial consent for installation and applicable package/SDK licenses. If you have already read and accept them, use `INSTALL.bat -Yes`. WinGet, Windows, or organizational policies may still require permissions. Git is required only for clone/update; ZIP works without Git. Python is bootstrapped through WinGet when available. No Android Studio, emulator or AI API required.
+
+| Mode | Command |
+|---|---|
+| Auto | `INSTALL.bat` |
+| Check only | `INSTALL.bat -CheckOnly` |
+| Repair/recheck | `INSTALL.bat -Repair` |
+| Offline check/use installed tools | `INSTALL.bat -Offline` |
+| Explicit preapproval | `INSTALL.bat -Yes` |
+
+Automatically reuse compatible tools; install supported missing tools from official sources; verify portable download SHA-256; configure a local process environment; execute version probes and engine self-tests. Python, JDK 17, Android CLI/SDK API 35, Build Tools 34/35, ADB, Apktool, JADX and Gradle 8.9 are the supported baseline. 7-Zip optional through WinGet. Other project-specific SDKs, NDK, Flutter, Buildozer, Node and dependencies are not automatically installed. Existing global tools are not forcibly removed or replaced.
+
+Check `.nexcore-tools/INSTALL_REPORT.txt` and `.json`. READY_CORE indicates baseline tool checks and self-tests, not guaranteed APK compatibility or all legacy adapters. NOT_READY requires attention. First installation needs internet; offline mode checks existing tools, not an offline installer bundle. First Gradle build may need additional Maven dependencies.
+
+## Engine documentation (V3.3.1 behavior retained)
+
 # NexCore 3.3.1
 ### Universal APK Engineering — Original Preservation & Defensive Security Review
 
