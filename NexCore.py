@@ -390,6 +390,9 @@ def sdk_path():
 
 
 def tool(name):
+    managed = {"openssl": "NEXCORE_OPENSSL", "objdump": "NEXCORE_OBJDUMP"}.get(name)
+    if managed and os.environ.get(managed) and Path(os.environ[managed]).is_file():
+        return os.environ[managed]
     found = shutil.which(name)
     if found:
         return found
@@ -1218,7 +1221,7 @@ def extra_action(command, p, args):
         elif command == "aab-to-apks":
             if kind != "aab":
                 fail("AAB required")
-            jar = source(args.bundletool or input("Local bundletool JAR path: "))
+            jar = source(args.bundletool or os.environ.get("NEXCORE_BUNDLETOOL") or input("Local bundletool JAR path: "))
             if jar.suffix.lower() != ".jar":
                 fail("bundletool JAR required")
             if not args.trusted and input("Only run official trusted bundletool JAR. Type YES: ") != "YES":

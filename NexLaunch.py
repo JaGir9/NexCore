@@ -22,6 +22,12 @@ def environment(root=ROOT, original=None):
                 raise ValueError("Installer environment incomplete; rerun INSTALL.bat")
             env[k]=value
         env["ANDROID_SDK_ROOT"]=env["ANDROID_HOME"]
+        for key in ("NEXCORE_OPENSSL","NEXCORE_OBJDUMP","NEXCORE_BUNDLETOOL","FLUTTER_ROOT"):
+            value=data.get(key)
+            if value is not None:
+                if not isinstance(value,str) or not Path(value).is_absolute() or not Path(value).exists():
+                    raise ValueError("Managed tool missing: "+key+"; run INSTALL.bat -Repair")
+                env[key]=value
         env["PATH"]=os.pathsep.join(dict.fromkeys(paths+env.get("PATH","").split(os.pathsep)))
     env["PATH"]=str(Path(sys.executable).parent)+os.pathsep+env.get("PATH","")
     return env

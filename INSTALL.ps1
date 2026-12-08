@@ -2,7 +2,8 @@ param(
     [switch]$Yes,
     [switch]$CheckOnly,
     [switch]$Offline,
-    [switch]$Repair
+    [switch]$Repair,
+    [switch]$CoreOnly
 )
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
@@ -42,8 +43,10 @@ function Find-CompatiblePython {
 try {
     if ($CheckOnly -and $Repair) { throw 'CheckOnly and Repair are mutually exclusive.' }
     if (-not $CheckOnly -and -not $Yes) {
-        Write-Host 'NexCore V3.3.2: install only missing/incompatible tools; keep other installations.'
-        Write-Host 'Sources: Python/WinGet, Eclipse Adoptium, Google Android SDK, GitHub official releases, Gradle.'
+        Write-Host 'NexCore V3.3.3: install only missing/incompatible tools; keep other installations.'
+        Write-Host 'Default FULL Windows profile: Android, Flutter, Node, Git, Gpg4win, OpenSSL, age, bundletool, LLVM, Python decompilers and archives.'
+        Write-Host 'Sources: WinGet, Adoptium, Android SDK, official GitHub releases, Flutter, Gradle and PyPI.'
+        Write-Host 'Full install may require many GB. Buildozer/WSL is not installed or enabled.'
         Write-Host 'Read licenses: https://developer.android.com/studio/terms'
         Write-Host 'WinGet package and source agreements, and Android SDK licenses must be accepted before automatic installation.'
         if ($Offline) {
@@ -68,6 +71,7 @@ try {
     if ($CheckOnly) { $flags += '--check-only' }
     if ($Offline) { $flags += '--offline' }
     if ($Repair) { $flags += '--repair' }
+    if ($CoreOnly) { $flags += '--core-only' }
     & $python (Join-Path $PSScriptRoot 'NexInstall.py') @flags
     exit $LASTEXITCODE
 } catch {

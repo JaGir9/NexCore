@@ -27,7 +27,9 @@ class InstallerTests(unittest.TestCase):
             for entry in ("../escape.txt","a/../../escape.txt","CON.txt","x\\bad.txt"):
                 archive=root/"bad.zip"
                 with zipfile.ZipFile(archive,"w") as z:
-                    z.writestr(entry,b"x")
+                    z.writestr(entry.replace("\\","/"),b"x")
+                if "\\" in entry:
+                    archive.write_bytes(archive.read_bytes().replace(entry.replace("\\","/").encode(),entry.encode()))
                 with self.assertRaises(installer.InstallError):
                     installer.safe_extract(archive,root/"out")
             archive=root/"good.zip"
@@ -60,5 +62,13 @@ class InstallerTests(unittest.TestCase):
         i=installer.Installer(args)
         self.assertEqual(i.step("found",lambda:Path("tool"),lambda:self.fail("unexpected install")),Path("tool"))
         self.assertEqual(i.rows[-1]["status"],"ALREADY_READY")
+    def test_flutter_manifest_validation(self):
+        from NexToolchain import stable_flutter
+        h="a"*64
+        data={"current_release":{"stable":"id"},"releases":[{"hash":"id","channel":"stable","dart_sdk_arch":"x64","archive":"stable/windows/flutter_windows_3.35.7-stable.zip","sha256":h}]}
+        self.assertEqual(stable_flutter(data)[1],h)
+        data["releases"][0]["archive"]="../evil.zip"
+        with self.assertRaises(installer.InstallError): stable_flutter(data)
+
 if __name__=="__main__":
     unittest.main()

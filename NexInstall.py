@@ -1,4 +1,4 @@
-"""NexCore 3.3.2 Windows installer. No project, APK, key or engine changes.
+"""NexCore 3.3.3 Windows installer. No project, APK, key or engine changes.
 Use INSTALL.bat, which obtains consent before any third-party installations.
 """
 from __future__ import annotations
@@ -74,7 +74,7 @@ def valid_hash(value):
 def read_remote(url, max_size=2*1024*1024):
     if urllib.parse.urlparse(url).scheme != "https":
         raise InstallError("HTTPS is required")
-    req = urllib.request.Request(url, headers={"User-Agent":"NexCore/3.3.2"})
+    req = urllib.request.Request(url, headers={"User-Agent":"NexCore/3.3.3"})
     with urllib.request.urlopen(req, timeout=45) as response:
         if urllib.parse.urlparse(response.geturl()).scheme != "https":
             raise InstallError("Unexpected non-HTTPS redirect")
@@ -83,7 +83,7 @@ def read_remote(url, max_size=2*1024*1024):
         raise InstallError("Remote metadata exceeds limit")
     return data
 
-def download(url, expected, cache):
+def download(url, expected, cache, max_download=MAX_DOWNLOAD):
     if not valid_hash(expected):
         raise InstallError("Missing/invalid publisher SHA-256; download refused")
     expected = expected.lower()
@@ -96,7 +96,7 @@ def download(url, expected, cache):
     for attempt in range(3):
         tmp = None
         try:
-            req = urllib.request.Request(url, headers={"User-Agent":"NexCore/3.3.2"})
+            req = urllib.request.Request(url, headers={"User-Agent":"NexCore/3.3.3"})
             with urllib.request.urlopen(req, timeout=60) as response, tempfile.NamedTemporaryFile(dir=cache, delete=False) as f:
                 tmp = Path(f.name)
                 if urllib.parse.urlparse(response.geturl()).scheme != "https":
@@ -107,7 +107,7 @@ def download(url, expected, cache):
                     if not block:
                         break
                     total += len(block)
-                    if total > MAX_DOWNLOAD:
+                    if total > max_download:
                         raise InstallError("Download exceeds limit")
                     f.write(block)
             if sha256(tmp) != expected:
@@ -123,14 +123,18 @@ def download(url, expected, cache):
                 tmp.unlink(missing_ok=True)
     raise InstallError("Download failed")
 
-def safe_extract(archive, dest):
+def safe_extract(archive, dest, max_extract=MAX_EXTRACT):
     with zipfile.ZipFile(archive) as z:
         infos = z.infolist()
-        if len(infos) > 100000 or sum(i.file_size for i in infos) > MAX_EXTRACT:
+        if len(infos) > 100000 or sum(i.file_size for i in infos) > max_extract:
             raise InstallError("Archive limits exceeded")
         seen = set()
         for i in infos:
-            parts = i.filename.rstrip("/").split("/")
+            # Windows ZipInfo normalizes separators in filename; orig_filename retains them.
+            original = i.orig_filename
+            if "\\" in original or "\x00" in original:
+                raise InstallError("Unsafe archive name")
+            parts = original.rstrip("/").split("/")
             if (not all(parts) or any(x in (".","..") or x.endswith((" ",".")) or
                     any(c in x for c in '\\:<>"|?*') or any(ord(c)<32 for c in x) or
                     re.fullmatch(r"(?i)(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\..*)?",x) for x in parts)):
@@ -144,13 +148,13 @@ def safe_extract(archive, dest):
                 raise InstallError("Archive link/special/encrypted entry refused")
         z.extractall(dest)
 
-def put_zip(archive, dest, relative_probe):
+def put_zip(archive, dest, relative_probe, max_extract=MAX_EXTRACT):
     dest.parent.mkdir(parents=True, exist_ok=True)
     # Extract into a fresh staging directory; never overwrite an existing tool tree.
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix="install-") as td:
         staged = Path(td) / "tree"
         staged.mkdir()
-        safe_extract(archive, staged)
+        safe_extract(archive, staged, max_extract=max_extract)
         candidates = [staged] + [p for p in staged.iterdir() if p.is_dir()]
         matches = [p for p in candidates if (p / relative_probe).is_file()]
         if len(matches) != 1:
@@ -174,6 +178,8 @@ class Installer:
         self.java = None
         self.sdk = None
         self.selected = {}
+        self.core_only = getattr(args, "core_only", False)
+        self.extra_env = {}
 
     def mark(self, name, status, detail="", required=True):
         self.rows.append(dict(tool=name,status=status,detail=str(detail),required=required))
@@ -297,7 +303,7 @@ class Installer:
                     and (root/"build-tools/34.0.0/aapt2.exe").is_file()
                     and probe(b/"aapt2.exe",["version"],r"aapt",env=self.env)
                     and probe(b/"apksigner.bat",["version"],r"\d+\.\d+",env=self.env)
-                    and probe(b/"zipalign.exe",["-h"],r"zipalign",codes=(0,1,2),env=self.env)
+                    and probe(b/"zipalign.exe",["-h"],r"zipalign",allow_codes=(0,1,2),env=self.env)
                     and probe(root/"platform-tools/adb.exe",["version"],r"Android Debug Bridge",env=self.env))
         def find():
             return next((p.resolve() for p in candidates if p.is_dir() and verified(p)),None)
@@ -371,7 +377,7 @@ class Installer:
             p=run([winget,"install","--id","7zip.7zip","--exact","--source","winget","--silent",
                    "--accept-package-agreements","--accept-source-agreements","--disable-interactivity"],timeout=600)
             if p.returncode: raise InstallError("WinGet 7-Zip installation failed")
-        p=self.step("7-Zip (optional legacy archives)",find,fetch,required=False)
+        p=self.step("7-Zip",find,fetch,required=not self.core_only)
         if p: self.use(p)
 
     def tests(self):
@@ -384,21 +390,23 @@ class Installer:
 
     def save(self):
         bad=[x for x in self.rows if x["required"] and x["status"] in {"MISSING","FAILED"}]
-        optional=[x for x in self.rows if not x["required"] and x["status"] in {"MISSING","FAILED"}]
-        status="NOT_READY" if bad else "READY_CORE_OPTIONAL_MISSING" if optional else "READY_CORE"
+        status="NOT_READY" if bad else "READY_CORE" if self.core_only else "READY_FULL_WINDOWS"
         report={"status":status,"mode":"CHECK_ONLY" if self.args.check_only else "OFFLINE" if self.args.offline else "REPAIR" if self.args.repair else "AUTO",
-                "tools":self.rows,"limitations":["Core tool probes and self-tests only, not all legacy adapters or all project dependencies.",
-                "A real APK build/device test remains necessary. Gradle project dependencies may need first-build internet access."]}
+                "profile":"CORE" if self.core_only else "FULL_WINDOWS",
+                "tools":self.rows,"limitations":["READY_FULL_WINDOWS verifies supported Windows tool probes, not every adapter or project.",
+                "Buildozer requires Linux; WSL is not enabled by this installer.",
+                "Gradle, Flutter and Node project dependencies may need first-build internet; project-specific SDK/NDK versions vary.",
+                "A real APK build/device test remains necessary."]}
         TOOLS.mkdir(parents=True,exist_ok=True)
         (TOOLS/"INSTALL_REPORT.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
-        (TOOLS/"INSTALL_REPORT.txt").write_text("NEXCORE 3.3.2 - "+status+"\n"+report["mode"]+"\n"+
+        (TOOLS/"INSTALL_REPORT.txt").write_text("NEXCORE 3.3.3 - "+status+"\n"+report["mode"]+"\n"+
             "\n".join(f"{x['status']:13} {x['tool']} : {x['detail']}" for x in self.rows)+"\n"+"\n".join(report["limitations"])+"\n",encoding="utf-8")
         # Check only never changes launch configuration. Failed installations
         # do not replace an earlier valid environment.
         if not bad and not self.args.check_only:
             target=TOOLS/"environment.json"
             tmp=target.with_suffix(".tmp")
-            tmp.write_text(json.dumps({"paths":self.paths,"JAVA_HOME":str(self.java),"ANDROID_HOME":str(self.sdk)},indent=2),encoding="utf-8")
+            tmp.write_text(json.dumps({"paths":self.paths,"JAVA_HOME":str(self.java),"ANDROID_HOME":str(self.sdk),**self.extra_env},indent=2),encoding="utf-8")
             tmp.replace(target)
         print("\n"+status+" - "+str(TOOLS/"INSTALL_REPORT.txt"),flush=True)
         return 1 if bad else 0
@@ -411,7 +419,10 @@ class Installer:
             self.apktool()
             self.jadx()
             self.gradle()
-            self.sevenzip()
+            if not self.core_only:
+                self.sevenzip()
+                from NexToolchain import install_extended
+                install_extended(self)
             self.tests()
         return self.save()
 
@@ -420,6 +431,7 @@ def main():
     p.add_argument("--check-only",action="store_true")
     p.add_argument("--offline",action="store_true")
     p.add_argument("--repair",action="store_true")
+    p.add_argument("--core-only",action="store_true",help="Optional minimal baseline; default installs full Windows toolchain")
     p.add_argument("--approved",action="store_true",help=argparse.SUPPRESS)
     args=p.parse_args()
     if not args.check_only and not args.offline and not args.approved:
@@ -429,7 +441,7 @@ def main():
     i=Installer(args)
     try:
         return i.execute()
-    except (OSError,ValueError,InstallError,subprocess.SubprocessError) as e:
+    except (OSError,ValueError,TypeError,KeyError,InstallError,subprocess.SubprocessError) as e:
         i.mark("Installation","FAILED",e)
         return i.save()
 
