@@ -43,3 +43,7 @@ BINARY_PRESERVATION.json
 # V3.3.1 local-only generated reports
 SECURITY_LAST_SUCCESS.json
 .audit-*
+
+# V3.3.2 local tools and preserved environments
+/.nexcore-tools/
+/.venv-previous-*/

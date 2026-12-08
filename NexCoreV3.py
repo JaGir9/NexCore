@@ -29,7 +29,7 @@ import NexAudit as audit
 import NexHybrid as hybrid
 import NexProduct as product
 
-VERSION = "3.3.1"
+VERSION = "3.3.2"
 LIMIT = 32 * 1024 * 1024
 MAX_DEPTH = 24
 MAX_SCAN = 50000
