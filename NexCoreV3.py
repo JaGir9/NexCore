@@ -29,6 +29,7 @@ import NexAudit as audit
 import NexHybrid as hybrid
 import NexProduct as product
 import NexJadx as jadx
+import NexDecode as decoder
 
 VERSION = "3.3.3"
 LIMIT = 32 * 1024 * 1024
@@ -957,11 +958,12 @@ def tests():
                 with self.assertRaises(core.NexError):
                     within(Path(td), "../escape")
     suite = unittest.TestSuite([unittest.defaultTestLoader.loadTestsFromTestCase(CodecTests)])
-    from tests import test_network, test_v33, test_v331, test_jadx_recovery
+    from tests import test_network, test_v33, test_v331, test_jadx_recovery, test_decoder
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_v331))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_v33))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_network))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_jadx_recovery))
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(test_decoder.DecoderTests))
     return unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful()
 
 def candidate_inputs(workspace, base=None, output=None):
@@ -1043,8 +1045,9 @@ def prompt_path(workspace=False):
 
 def main():
     parser = argparse.ArgumentParser(description="NexCore 3 reversible workspace")
-    parser.add_argument("command", nargs="?", choices=["recover", "rebuild", "baseline", "doctor", "self-test", "legacy", "audit", "fork", "create", "backup", "new-key"])
+    parser.add_argument("command", nargs="?", choices=["recover", "rebuild", "baseline", "doctor", "self-test", "legacy", "audit", "fork", "create", "backup", "new-key", "inspect-format", "metadata"])
     parser.add_argument("path", nargs="?")
+    parser.add_argument("--format",choices=decoder.FORMATS,default="auto",help="Explicit standalone format inspection")
     parser.add_argument("--trusted", action="store_true")
     parser.add_argument("--signing", choices=["auto", "original", "debug", "test", "custom", "unsigned", "dual"])
     parser.add_argument("--keystore")
@@ -1062,6 +1065,10 @@ def main():
             return 0 if tests() else 1
         if args.command == "doctor":
             core.doctor()
+            return 0
+        if args.command in ("inspect-format","metadata"):
+            p=core.source(args.path or input("Owned standalone file: "))
+            decoder.save_report(p,args.format,metadata=args.command=="metadata")
             return 0
         if args.command == "legacy":
             return subprocess.call([os.sys.executable, str(Path(__file__).with_name("NexCore.py"))])
@@ -1101,6 +1108,8 @@ def main():
             print("09. Advanced tools / 60 fitur lama")
             print("10. Doctor / Cek alat")
             print("11. Self-test / Uji sistem")
+            print("12. Smart format inspector / Cek format data")
+            print("13. Kotlin metadata / Baca deklarasi")
             print("00. Exit / Keluar")
             choice = input("Select / Pilih: ").strip().zfill(2)
             try:
@@ -1137,6 +1146,12 @@ def main():
                     core.doctor()
                 elif choice == "11":
                     tests()
+                elif choice in ("12","13"):
+                    p=core.source(input("Owned standalone file / File milik sendiri: "))
+                    mode="auto" if choice=="13" else input("Format ("+", ".join(decoder.FORMATS)+") [auto]: ").strip().lower() or "auto"
+                    if mode not in decoder.FORMATS:
+                        stop("Unsupported decoder format")
+                    decoder.save_report(p,mode,metadata=choice=="13")
             except (core.NexError, OSError, ValueError, subprocess.CalledProcessError) as exc:
                 print("[FAILED]", type(exc).__name__, str(exc))
     except (core.NexError, OSError, ValueError, subprocess.CalledProcessError) as exc:

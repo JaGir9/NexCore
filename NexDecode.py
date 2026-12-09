@@ -1,0 +1,312 @@
+"""Bounded, local, read-only format inspection for explicitly chosen data.
+No bulk string extraction, credential recovery, executable loading or crypto guessing.
+Existing reversible workspace codec logic is not changed.
+"""
+from __future__ import annotations
+import base64
+import bz2
+import csv
+import gzip
+import html
+import io
+import json
+import lzma
+import os
+from pathlib import Path
+import quopri
+import re
+import struct
+import subprocess
+import tomllib
+import urllib.parse
+import xml.etree.ElementTree as ET
+import zlib
+import NexCore as core
+
+ROOT = Path(__file__).resolve().parent
+MAX_INPUT = 2 * 1024 * 1024
+MAX_OUTPUT = 8 * 1024 * 1024
+MAX_FIELDS = 10000
+META_VERSION = "2.2.21"
+META_NAMES = ("kotlin-metadata-jvm", "kotlin-stdlib")
+FORMATS = ("auto","base16","base32","base32hex","base64","base64url","base58","base85","ascii85",
+           "url","html","unicode","quoted-printable","utf8","utf16","utf32","gzip","bzip2",
+           "xz","lzma","zlib","zstd","brotli","json","xml","toml","csv","msgpack","protobuf")
+HEADER_TYPES = {"1":"Class","2":"FileFacade","3":"SyntheticClass","4":"MultiFileClassFacade","5":"MultiFileClassPart"}
+
+def limit_read(reader, maximum=MAX_OUTPUT):
+    data=reader.read(maximum+1)
+    if len(data)>maximum:
+        raise ValueError("Decoder output limit exceeded")
+    return data
+
+def read_input(path):
+    if not path.is_file() or path.is_symlink() or path.stat().st_size > MAX_INPUT:
+        raise ValueError("Select a regular file of at most 2 MiB")
+    with path.open("rb") as f:
+        return limit_read(f,MAX_INPUT)
+
+def text_unescape(text):
+    """Decode literal Unicode and Java-style escapes without evaluating code."""
+    def replacement(m):
+        token=m.group(0)
+        short={"n":"\n","r":"\r","t":"\t","b":"\b","f":"\f","\\":"\\",'"':'"',"'":"'"}
+        if token[1]=="u" or token[1]=="U":
+            return chr(int(token[2:],16))
+        return short[token[1]]
+    result=re.sub(r'\\(?:u[0-9A-Fa-f]{4}|U[0-9A-Fa-f]{8}|[nrtbf\\"\'])',replacement,text)
+    return result.encode("utf-16","surrogatepass").decode("utf-16")
+
+def base58(data):
+    alphabet=b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+    # Big integer conversion is deliberately limited to small standalone values.
+    if len(data)>4096:
+        raise ValueError("Base58 input limit is 4096 bytes")
+    n=0
+    for c in data:
+        n=n*58+alphabet.index(c)
+    zero=len(data)-len(data.lstrip(b"1"))
+    return b"\0"*zero+n.to_bytes((n.bit_length()+7)//8,"big")
+
+def identify(raw):
+    signatures=((b"\x1f\x8b","gzip"),(b"BZh","bzip2"),(b"\xfd7zXZ\x00","xz"),
+                (b"\x28\xb5\x2f\xfd","zstd"),(b"\xff\xfe\x00\x00","utf32"),(b"\x00\x00\xfe\xff","utf32"),
+                (b"\xff\xfe","utf16"),(b"\xfe\xff","utf16"),(b"\xef\xbb\xbf","utf8"))
+    for prefix,mode in signatures:
+        if raw.startswith(prefix): return mode
+    if raw.startswith((b"PK\x03\x04",b"PK\x05\x06",b"7z\xbc\xaf\x27\x1c",b"Rar!")):
+        return "archive"
+    if raw.startswith((b"Salted__",b"NEXCORE",b"age-encryption.org/v1",b"-----BEGIN PGP")):
+        return "protected"
+    if raw.startswith((b"dex\n",b"\xca\xfe\xba\xbe",b"\x7fELF",b"MZ",b"\x00asm")):
+        return "compiled"
+    t=raw.lstrip()
+    if t.startswith((b"{",b"[")):
+        try:
+            json.loads(raw)
+            return "json"
+        except (ValueError,UnicodeError,RecursionError):
+            pass
+    if t.startswith(b"<") and b"<!DOCTYPE" not in raw.upper() and b"<!ENTITY" not in raw.upper():
+        return "xml"
+    return "unknown"
+
+def decompress(raw,mode):
+    if mode=="gzip":
+        with gzip.GzipFile(fileobj=io.BytesIO(raw)) as f: return limit_read(f)
+    if mode=="bzip2":
+        with bz2.BZ2File(io.BytesIO(raw)) as f: return limit_read(f)
+    if mode in ("xz","lzma"):
+        d=lzma.LZMADecompressor(format=lzma.FORMAT_AUTO,memlimit=64*1024*1024)
+        out=d.decompress(raw,max_length=MAX_OUTPUT+1)
+        if not d.eof or d.unused_data: raise ValueError("Invalid or oversized LZMA stream")
+        return out
+    if mode=="zlib":
+        d=zlib.decompressobj()
+        out=d.decompress(raw,MAX_OUTPUT+1)
+        if not d.eof or d.unused_data or d.unconsumed_tail: raise ValueError("Invalid or oversized zlib stream")
+        return out
+    if mode=="zstd":
+        import zstandard
+        with zstandard.ZstdDecompressor(max_window_size=65536).stream_reader(io.BytesIO(raw),read_across_frames=True) as f:
+            return limit_read(f)
+    if mode=="brotli":
+        import brotli
+        d=brotli.Decompressor()
+        out=bytearray()
+        for offset in range(0,len(raw),256):
+            out.extend(d.process(raw[offset:offset+256]))
+            if len(out)>MAX_OUTPUT: raise ValueError("Brotli output limit exceeded")
+        if not d.is_finished(): raise ValueError("Incomplete Brotli stream")
+        return bytes(out)
+    raise ValueError("Unknown compression")
+
+def decode_bytes(raw,mode):
+    if mode in ("gzip","bzip2","xz","lzma","zlib","zstd","brotli"):
+        out=decompress(raw,mode)
+    elif mode=="base16": out=base64.b16decode(raw.strip(),casefold=True)
+    elif mode=="base32": out=base64.b32decode(raw.strip(),casefold=True)
+    elif mode=="base32hex": out=base64.b32hexdecode(raw.strip(),casefold=True)
+    elif mode=="base64": out=base64.b64decode(raw.strip(),validate=True)
+    elif mode=="base64url":
+        text=raw.strip()
+        if not re.fullmatch(rb"[A-Za-z0-9_-]*={0,2}",text): raise ValueError("Invalid base64url")
+        out=base64.b64decode(text,altchars=b"-_",validate=True)
+    elif mode=="base58": out=base58(raw.strip())
+    elif mode=="base85": out=base64.b85decode(raw.strip())
+    elif mode=="ascii85": out=base64.a85decode(raw.strip(),adobe=raw.strip().startswith(b"<~"))
+    elif mode=="url":
+        text=raw.decode("ascii")
+        if re.search(r"%(?![0-9A-Fa-f]{2})",text): raise ValueError("Invalid percent escape")
+        out=urllib.parse.unquote_to_bytes(text)
+    elif mode=="html": out=html.unescape(raw.decode("utf-8")).encode("utf-8")
+    elif mode=="unicode": out=text_unescape(raw.decode("utf-8")).encode("utf-8")
+    elif mode=="quoted-printable": out=quopri.decodestring(raw)
+    elif mode in ("utf8","utf16","utf32"):
+        codec={"utf8":"utf-8-sig","utf16":"utf-16","utf32":"utf-32"}[mode]
+        out=raw.decode(codec).encode("utf-8")
+    else: raise ValueError("Select an explicit supported codec")
+    if len(out)>MAX_OUTPUT: raise ValueError("Output limit exceeded")
+    return out
+
+def read_varint(raw,pos):
+    n=0
+    for i in range(10):
+        if pos>=len(raw): raise ValueError("Truncated protobuf varint")
+        b=raw[pos]; pos+=1
+        if i==9 and b>1: raise ValueError("Varint exceeds 64 bits")
+        n|=(b&127)<<(i*7)
+        if b<128: return n,pos
+    raise ValueError("Malformed varint")
+
+def protobuf_summary(raw):
+    """Wire-format structure only; no field meanings or payload values."""
+    pos=0; count=0; wires={}
+    while pos<len(raw):
+        tag,pos=read_varint(raw,pos)
+        field=tag>>3; wire=tag&7
+        if not 1<=field<=536870911 or wire not in (0,1,2,5):
+            raise ValueError("Unsupported protobuf wire structure")
+        if wire==0: _,pos=read_varint(raw,pos)
+        elif wire==1: pos+=8
+        elif wire==5: pos+=4
+        else:
+            n,pos=read_varint(raw,pos)
+            pos+=n
+        if pos>len(raw): raise ValueError("Truncated protobuf field")
+        count+=1
+        if count>MAX_FIELDS: raise ValueError("Field limit exceeded")
+        wires[str(wire)]=wires.get(str(wire),0)+1
+    return {"field_count":count,"wire_type_counts":wires,"schema":"required to interpret fields"}
+
+def structure_summary(raw,mode):
+    if mode=="protobuf": return protobuf_summary(raw)
+    if mode=="json": obj=json.loads(raw)
+    elif mode=="toml": obj=tomllib.loads(raw.decode("utf-8"))
+    elif mode=="msgpack":
+        import msgpack
+        obj=msgpack.unpackb(raw,raw=False,strict_map_key=False,max_str_len=MAX_INPUT,max_bin_len=MAX_INPUT,
+                           max_array_len=MAX_FIELDS,max_map_len=MAX_FIELDS,max_ext_len=MAX_INPUT)
+    elif mode=="xml":
+        if b"<!DOCTYPE" in raw.upper() or b"<!ENTITY" in raw.upper() or b"\0" in raw:
+            raise ValueError("XML DTD/entity or non-UTF8 input refused")
+        root=ET.fromstring(raw.decode("utf-8"))
+        count=sum(1 for _ in root.iter())
+        if count>MAX_FIELDS: raise ValueError("XML element limit exceeded")
+        return {"element_count":count}
+    elif mode=="csv":
+        count=0; columns=0
+        for row in csv.reader(io.StringIO(raw.decode("utf-8-sig")),strict=True):
+            count+=1; columns=max(columns,len(row))
+            if count>MAX_FIELDS or columns>MAX_FIELDS: raise ValueError("CSV limit exceeded")
+        return {"row_count":count,"max_columns":columns}
+    else: raise ValueError("Unsupported structure")
+    return {"top_level_type":type(obj).__name__,"top_level_items":len(obj) if isinstance(obj,(dict,list,tuple)) else None}
+
+STRUCTURES={"json","xml","toml","csv","msgpack","protobuf"}
+
+def inspect(raw,mode="auto"):
+    detected=identify(raw)
+    chosen=detected if mode=="auto" else mode
+    result={"requested":mode,"detected":detected,"selected":chosen,"input_bytes":len(raw),
+            "status":"REVIEW_REQUIRED","payload_exported":False}
+    if chosen in ("unknown","archive","compiled","protected"):
+        result["note"]={"unknown":"Choose a known format explicitly; no guessed or recursive decode.",
+                        "archive":"Use existing archive tooling with authorized input.",
+                        "compiled":"Use existing analysis tools; not original source.",
+                        "protected":"Requires original key/password and known algorithm."}[chosen]
+        return result
+    if chosen in STRUCTURES:
+        result.update(status="STRUCTURE_READ",structure=structure_summary(raw,chosen))
+    else:
+        out=decode_bytes(raw,chosen)
+        result.update(status="CODEC_READ",decoded_bytes=len(out),decoded_format=identify(out))
+        try:
+            result["valid_utf8"]=bool(out.decode("utf-8") is not None)
+        except UnicodeError:
+            result["valid_utf8"]=False
+        # No decoded values exported by this automatic inspection path.
+        # The existing explicit reversible workspace codec is unchanged.
+    return result
+
+def java_metadata(source):
+    """Read one literal annotation from a chosen Java reference file; no Java evaluation."""
+    if len(source)>MAX_INPUT: raise ValueError("Input exceeds limit")
+    if not re.search(r"(?m)^\s*import\s+kotlin\.Metadata\s*;",source) and "@kotlin.Metadata" not in source:
+        raise ValueError("Expected a Kotlin Metadata annotation")
+    # Use only lexical annotation tokens. Reject concatenated/computed strings.
+    token=re.search(r"@(?:kotlin\.)?Metadata\s*\(",source)
+    if not token: raise ValueError("No Kotlin metadata annotation")
+    tail=source[token.end():]
+    literal=r'"(?:\\.|[^"\\\r\n])*"'
+    def arr(name):
+        m=re.search(r"\b"+name+r"\s*=\s*\{("+r"(?:\s*"+literal+r"\s*,?)*"+r")\}",tail)
+        if not m: return []
+        values=re.findall(literal,m.group(1))
+        if len(values)>2048: raise ValueError("Too many metadata strings")
+        return [text_unescape(s[1:-1]) for s in values]
+    def scalar(name,default):
+        m=re.search(r"\b"+name+r"\s*=\s*(\d+)\s*[,)]",tail)
+        return int(m.group(1)) if m else default
+    mv=re.search(r"\bmv\s*=\s*\{\s*(\d+(?:\s*,\s*\d+)*)\s*\}",tail)
+    versions=[int(n) for n in mv.group(1).split(",")] if mv else []
+    d1,d2=arr("d1"),arr("d2")
+    if not versions or len(versions)>8 or not d1 or sum(len(x) for x in d1+d2)>MAX_INPUT:
+        raise ValueError("Missing or oversized metadata arrays")
+    kind=scalar("k",1)
+    xi=scalar("xi",0)
+    # JADX may render the flag as a symbolic constant: read-only lenient
+    # interpretation can proceed with zero, but explicitly report that gap.
+    xi_symbolic=bool(re.search(r"\bxi\s*=\s*(?!\d)[A-Za-z_]",tail))
+    return {"kind":kind,"version":versions,"d1":d1,"d2":d2,"xi":xi,"xi_symbolic":xi_symbolic}
+
+def metadata_wire(header):
+    def enc(s): return base64.b64encode(s.encode("utf-8")).decode("ascii")
+    lines=[str(header["kind"]),",".join(map(str,header["version"])),str(header["xi"])]
+    for field in ("d1","d2"):
+        lines.append(str(len(header[field])))
+        lines.extend(enc(s) for s in header[field])
+    return "\n".join(lines)+"\n"
+
+def metadata_jars(root=ROOT):
+    folder=root/".nexcore-tools/kotlin-metadata"
+    return [folder/(n+"-"+META_VERSION+".jar") for n in META_NAMES]
+
+def kotlin_summary(source,root=ROOT):
+    h=java_metadata(source)
+    result={"status":"HEADER_ONLY","metadata_kind":HEADER_TYPES.get(str(h["kind"]),"Unknown"),
+            "metadata_version":h["version"],"d1_strings":len(h["d1"]),"d2_strings":len(h["d2"]),
+            "symbolic_xi_unresolved":h["xi_symbolic"],"payload_exported":False}
+    jars=metadata_jars(root)
+    if not all(p.is_file() for p in jars):
+        result["note"]="Official Kotlin metadata reader missing; run INSTALL.bat -Repair."
+        return result
+    try:
+        proc=subprocess.run([core.tool("java"),"-Xmx256m","-cp",os.pathsep.join(map(str,jars)),
+                             str(root/"tools/MetadataRead.java")],input=metadata_wire(h),
+                            capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=60)
+        if proc.returncode:
+            result["note"]="Kotlin metadata reader failed or metadata is unsupported; header preserved."
+            return result
+        parsed=json.loads(proc.stdout)
+        if not isinstance(parsed,dict) or parsed.get("status")!="PARSED":
+            raise ValueError("Invalid reader response")
+        result.update(parsed)
+    except (OSError,ValueError,subprocess.SubprocessError,core.NexError):
+        result["note"]="Reader unavailable or unsupported metadata; header preserved."
+    return result
+
+def save_report(path,mode,metadata=False):
+    data=read_input(path)
+    try:
+        result=kotlin_summary(data.decode("utf-8")) if metadata else inspect(data,mode)
+    except (ValueError,UnicodeError,EOFError,OSError,ImportError,RecursionError,lzma.LZMAError,zlib.error) as e:
+        result={"status":"REVIEW_REQUIRED","requested":"kotlin-metadata" if metadata else mode,
+                "error_type":type(e).__name__,"payload_exported":False,
+                "note":"Invalid/unsupported data or missing decoder. No source modified."}
+    # No input content, decoded payload or secrets are stored in these reports.
+    out=core.new_output("metadata-review" if metadata else "format-review",path)
+    (out/"DECODER_REPORT.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
+    (out/"DECODER_REPORT.txt").write_text("\n".join(f"{k}: {v}" for k,v in result.items())+"\n",encoding="utf-8")
+    print("DECODER:",result["status"],"| OUTPUT:",out)
+    return out
