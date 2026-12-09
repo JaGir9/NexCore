@@ -28,6 +28,7 @@ import NexNetwork as network
 import NexAudit as audit
 import NexHybrid as hybrid
 import NexProduct as product
+import NexJadx as jadx
 
 VERSION = "3.3.3"
 LIMIT = 32 * 1024 * 1024
@@ -483,6 +484,7 @@ def recover(p, args):
         apk_network = None
         apk_security = None
         apk_reference_sha = None
+        analysis_result = None
         if kind == "apk":
             apk_security = audit.apk(q)
             apk_reference_sha = core.digest(q)
@@ -501,10 +503,9 @@ def recover(p, args):
                 certs = signer_fingerprints(q)
             except (OSError, core.NexError, subprocess.CalledProcessError):
                 warnings.append("Original APK certificate could not be verified")
-            try:
-                core.run([core.tool("jadx"), "-d", ws / "ANALYSIS_ONLY", q], log=reports / "jadx.log")
-            except (OSError, core.NexError, subprocess.CalledProcessError):
-                warnings.append("JADX missing or partial; analysis-only output is not build input")
+            analysis_result = jadx.analyze(q, ws, reports)
+            if analysis_result["status"] != "AUTO_OK":
+                warnings.append("JADX " + analysis_result["status"] + "; analysis-only output is not build input. See REPORTS/JADX_STATUS.txt")
             original_apk = original / "verified-baseline.apk"
             if original_apk != backup:
                 shutil.copy2(q, original_apk)
@@ -538,6 +539,7 @@ def recover(p, args):
                "files": rec, "warnings": warnings, "analysis_hashes": analysis_hashes,
                "project_inventory": inventory(project), "original_package": package, "engine_version": VERSION,
                "original_apk_network": apk_network}
+    mapping["jadx_analysis"] = analysis_result
     mapping["apk_security_baseline"] = apk_security
     mapping["original_apk_sha256"] = apk_reference_sha
     audit.write(reports, "SECURITY_WORKSPACE", audit.project(project, decoded_network_inputs(project, mapping)))
@@ -559,6 +561,8 @@ def recover(p, args):
     print("NETWORK:", mapping["network_baseline"]["mode"], "(static indicators only)")
     print("SECURITY: REPORT_ONLY; see REPORTS/SECURITY_*.txt")
     print("WORKSPACE:", ws)
+    if analysis_result:
+        print("JADX:", analysis_result["status"], "(analysis only; see REPORTS/JADX_STATUS.txt)")
     print("Edit PROJECT or DECODED, then run stage 02. / Edit lalu jalankan tahap 02.")
     return ws
 
@@ -953,10 +957,11 @@ def tests():
                 with self.assertRaises(core.NexError):
                     within(Path(td), "../escape")
     suite = unittest.TestSuite([unittest.defaultTestLoader.loadTestsFromTestCase(CodecTests)])
-    from tests import test_network, test_v33, test_v331
+    from tests import test_network, test_v33, test_v331, test_jadx_recovery
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_v331))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_v33))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_network))
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_jadx_recovery))
     return unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful()
 
 def candidate_inputs(workspace, base=None, output=None):

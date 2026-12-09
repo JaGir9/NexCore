@@ -24,7 +24,7 @@ URUTAN BACA
 
 Quick start Windows V3.3.3: INSTALL.bat -Yes (setelah persetujuan lisensi), lalu START.bat.
 Akses CLI: aktifkan .venv dengan .venv\Scripts\activate.bat.
-Output default: %USERPROFILE%\.nexcore\output.
+Output default V3.3.3 hotfix: OUTPUT/ di folder NexCore. Hasil lama tetap di %USERPROFILE%\.nexcore\output.
 Setiap operasi menulis ke subfolder unik. File sumber tidak dihapus.
 NexCore v2 mendukung 60 pilihan menu. Adapter eksternal memerlukan tool
 yang sesuai. Tidak ada jaminan semua proyek dapat dibangun, semua

@@ -34,7 +34,7 @@ CHUNK = 1024 * 1024
 MAX_EXPANDED = 16 * 1024**3
 MAX_ENTRIES = 100000
 HOME = Path(os.environ.get("NEXCORE_HOME", str(Path.home() / ".nexcore"))).expanduser()
-OUTPUT = HOME / "output"
+OUTPUT = HOME / "output" if os.environ.get("NEXCORE_HOME") else Path(__file__).resolve().parent / "OUTPUT"
 TOOLS = ("java", "keytool", "gradle", "sdkmanager", "apksigner", "zipalign",
          "flutter", "npm", "buildozer", "jadx", "apktool", "uncompyle6",
          "decompyle3", "javap", "objdump", "jarsigner", "7z", "gpg", "age", "openssl", "aapt2")

@@ -133,3 +133,13 @@ First installation and first project dependency resolution require internet.
 Successful tool probes do not prove every APK or adapter works.
 See installation reports and actual GitHub Actions results.
 Never publish private artifacts or signing keys.
+
+11. OUTPUT LOKAL DAN RETRY JADX (HOTFIX)
+Output baru default di OUTPUT/ satu folder dengan script NexCore.
+Hasil lama di %USERPROFILE%\\.nexcore\\output tidak dihapus/dipindah.
+Masukkan path lengkap workspace lama bila diperlukan. Override NEXCORE_HOME
+tetap didukung; lokasi kunci signing privat tidak diubah.
+JADX auto gagal dengan jumlah error: retry simple, 2 threads, sekali.
+Error heap JVM: retry auto, 1 thread, sekali. Log dan hasil tetap terpisah:
+ANALYSIS_ONLY/, ANALYSIS_RETRY/, REPORTS/JADX_STATUS.txt dan .json.
+Retry bukan jaminan source Java sempurna; gunakan PROJECT untuk rebuild.

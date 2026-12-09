@@ -47,6 +47,12 @@ START.bat self-test
 START.bat
 ```
 
+## Local output and JADX recovery (V3.3.3 hotfix)
+
+New workspaces, APK builds, audit reports and backups default to `OUTPUT/` alongside the NexCore scripts. Existing results in `%USERPROFILE%\\.nexcore\\output` are not moved or deleted. Use an explicit path to open older workspaces. `NEXCORE_HOME` remains an explicit compatibility override (`NEXCORE_HOME/output`); signing keys retain their existing private location. Do not commit `OUTPUT/` or input APKs.
+
+Recovery runs Apktool first. JADX remains analysis-only: on a reported decompilation error it retries once in simple mode with two threads; on a JVM memory error it retries auto mode with one thread. The normal output remains in `ANALYSIS_ONLY/`; retries go into `ANALYSIS_RETRY/`. See `REPORTS/JADX_STATUS.txt` and `.json`, `jadx.log` and (when attempted) `jadx_retry.log`. Successful analysis does not guarantee fully reconstructed Java; no error is hidden. `PROJECT/` and original preservation/signing/audit behavior are unchanged.
+
 ## Main menu
 
 | Number | Operation |

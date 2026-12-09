@@ -47,3 +47,12 @@ SECURITY_LAST_SUCCESS.json
 # V3.3.2 local tools and preserved environments
 /.nexcore-tools/
 /.venv-previous-*/
+
+# Local Android input packages and analysis outputs
+/APK/
+/APKS/
+*.apks
+*.xapk
+*.apkm
+/ANALYSIS_ONLY/
+/ANALYSIS_RETRY/

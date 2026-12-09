@@ -17,10 +17,10 @@ GPG: periksa keyring lokal, pinentry, private key, passphrase.
 age: pilih password atau identity file sesuai jenis enkripsi.
 PDF/Office gagal: format/versi algoritma tidak didukung atau password salah.
 PYC: cocokkan versi bytecode dengan versi yang didukung decompiler.
-JADX gagal: tidak semua bytecode bisa direkonstruksi; simpan source asli.
+JADX gagal: cek REPORTS/JADX_STATUS.txt dan jadx.log; retry otomatis terbatas. ANALYSIS_RETRY bukan input build; tidak semua bytecode dapat direkonstruksi.
 7z/RAR: password/part arsip mungkin salah/hilang; gunakan 7-Zip terbaru.
 Disk penuh: sediakan ruang untuk source, output dan file sementara.
 Tidak ada internet: core lokal tetap bekerja jika dependensi sudah ada.
 Gradle mungkin membutuhkan cache dependency; siapkan build online pertama.
-Output: lihat history atau %USERPROFILE%\.nexcore\output.
+Output baru: OUTPUT/ di folder NexCore. Hasil lama: %USERPROFILE%\.nexcore\output.
 Jangan unggah log yang berisi path privat/kredensial tanpa penyaringan.
