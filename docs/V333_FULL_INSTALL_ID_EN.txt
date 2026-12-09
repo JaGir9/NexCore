@@ -92,7 +92,10 @@ laporan, atau backup dalam Git. Repo publik.
 READY_FULL_WINDOWS = probe profil Full native Windows dan self-test
 lulus. Ini bukan bukti semua APK bisa dibangun/berjalan.
 READY_CORE = profil minimal dipilih dan lulus.
-NOT_READY = ada kebutuhan wajib gagal.
+READY_CORE_FULL_INCOMPLETE = core Android/APK siap; tool tambahan gagal.
+Environment core tetap disimpan; installer mengembalikan exit code 1.
+Jalankan START.bat doctor, atau INSTALL.bat -Repair -Yes untuk full.
+NOT_READY = core belum siap.
 NOT_APPLICABLE = tool Linux-only seperti Buildozer.
 Jika bootstrap berhenti sebelum laporan tersedia, baca pesan CMD.
 Jangan menonaktifkan checksum, antivirus atau policy organisasi.

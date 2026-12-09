@@ -62,6 +62,33 @@ class InstallerTests(unittest.TestCase):
         i=installer.Installer(args)
         self.assertEqual(i.step("found",lambda:Path("tool"),lambda:self.fail("unexpected install")),Path("tool"))
         self.assertEqual(i.rows[-1]["status"],"ALREADY_READY")
+    def test_core_environment_saved_on_full_profile_failure(self):
+        args=type("Args",(),{"check_only":False,"offline":False,"repair":True,"core_only":False})()
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            i=installer.Installer(args)
+            i.java=root/"java"
+            i.sdk=root/"sdk"
+            i.java.mkdir()
+            i.sdk.mkdir()
+            tool=root/"apktool"
+            tool.mkdir()
+            i.paths=[str(tool)]
+            i.core_ready=True
+            i.mark("Apktool","INSTALLED")
+            i.mark("Flutter","FAILED","synthetic network failure")
+            with patch.object(installer,"TOOLS",root/"managed"):
+                self.assertEqual(i.save(),1)
+                report=json.loads((root/"managed/INSTALL_REPORT.json").read_text())
+                self.assertEqual(report["status"],"READY_CORE_FULL_INCOMPLETE")
+                self.assertTrue(report["core_ready"])
+                config=json.loads((root/"managed/environment.json").read_text())
+                self.assertIn(str(tool),config["paths"])
+                i.core_ready=False
+                i.paths=[]
+                self.assertEqual(i.save(),1)
+                self.assertEqual(json.loads((root/"managed/environment.json").read_text()),config)
+
     def test_flutter_manifest_validation(self):
         from NexToolchain import stable_flutter
         h="a"*64

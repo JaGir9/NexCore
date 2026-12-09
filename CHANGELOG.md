@@ -1,5 +1,7 @@
 # V3.3.3 - Full automatic Windows toolchain
 
+- Hotfix: save a verified core environment when a full-profile adapter fails, so installed APK tools remain available. Partial full installation remains a nonzero exit and has its own status; no false full-ready claim.
+
 - Full native Windows profile default; Git, Node/npm, GnuPG, OpenSSL, age, bundletool, objdump, Python decompilers, Flutter/Dart Android cache.
 - Fixed Windows Zipalign probe and ZIP separator validation; added regression tests.
 - Current install guide replaces manual Android Studio/PATH instructions. setup.bat and INSTALL_TOOLS.bat delegate to full installer.

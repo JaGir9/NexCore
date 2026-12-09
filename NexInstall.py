@@ -180,6 +180,7 @@ class Installer:
         self.selected = {}
         self.core_only = getattr(args, "core_only", False)
         self.extra_env = {}
+        self.core_ready = False
 
     def mark(self, name, status, detail="", required=True):
         self.rows.append(dict(tool=name,status=status,detail=str(detail),required=required))
@@ -390,9 +391,10 @@ class Installer:
 
     def save(self):
         bad=[x for x in self.rows if x["required"] and x["status"] in {"MISSING","FAILED"}]
-        status="NOT_READY" if bad else "READY_CORE" if self.core_only else "READY_FULL_WINDOWS"
+        status=("READY_CORE_FULL_INCOMPLETE" if self.core_ready and bad and not self.core_only else
+                "NOT_READY" if bad or not self.core_ready else "READY_CORE" if self.core_only else "READY_FULL_WINDOWS")
         report={"status":status,"mode":"CHECK_ONLY" if self.args.check_only else "OFFLINE" if self.args.offline else "REPAIR" if self.args.repair else "AUTO",
-                "profile":"CORE" if self.core_only else "FULL_WINDOWS",
+                "profile":"CORE" if self.core_only else "FULL_WINDOWS", "core_ready":self.core_ready,
                 "tools":self.rows,"limitations":["READY_FULL_WINDOWS verifies supported Windows tool probes, not every adapter or project.",
                 "Buildozer requires Linux; WSL is not enabled by this installer.",
                 "Gradle, Flutter and Node project dependencies may need first-build internet; project-specific SDK/NDK versions vary.",
@@ -401,15 +403,18 @@ class Installer:
         (TOOLS/"INSTALL_REPORT.json").write_text(json.dumps(report,indent=2),encoding="utf-8")
         (TOOLS/"INSTALL_REPORT.txt").write_text("NEXCORE 3.3.3 - "+status+"\n"+report["mode"]+"\n"+
             "\n".join(f"{x['status']:13} {x['tool']} : {x['detail']}" for x in self.rows)+"\n"+"\n".join(report["limitations"])+"\n",encoding="utf-8")
-        # Check only never changes launch configuration. Failed installations
-        # do not replace an earlier valid environment.
-        if not bad and not self.args.check_only:
+        # Check-only never modifies launcher settings. Successful core probes
+        # remain usable even if an extended Windows adapter fails. No partial
+        # unverified core configuration replaces a prior working one.
+        if self.core_ready and not self.args.check_only:
             target=TOOLS/"environment.json"
             tmp=target.with_suffix(".tmp")
             tmp.write_text(json.dumps({"paths":self.paths,"JAVA_HOME":str(self.java),"ANDROID_HOME":str(self.sdk),**self.extra_env},indent=2),encoding="utf-8")
             tmp.replace(target)
         print("\n"+status+" - "+str(TOOLS/"INSTALL_REPORT.txt"),flush=True)
-        return 1 if bad else 0
+        if status == "READY_CORE_FULL_INCOMPLETE":
+            print("Core Android tools are ready. Full profile incomplete; review failed tools and retry Repair.")
+        return 1 if bad or not self.core_ready else 0
 
     def execute(self):
         self.mark("Python 64-bit 3.11/3.12","ALREADY_READY",sys.version.split()[0])
@@ -419,11 +424,13 @@ class Installer:
             self.apktool()
             self.jadx()
             self.gradle()
+            self.tests()
+            self.core_ready = bool(self.java and self.sdk and not any(
+                x["required"] and x["status"] in {"MISSING","FAILED"} for x in self.rows))
             if not self.core_only:
                 self.sevenzip()
                 from NexToolchain import install_extended
                 install_extended(self)
-            self.tests()
         return self.save()
 
 def main():

@@ -39,7 +39,7 @@ Buildozer is Linux-only; WSL/system features are never enabled automatically. Pr
 .nexcore-tools/environment.json
 ```
 
-READY_FULL_WINDOWS = supported full profile probes and self-tests passed. READY_CORE = minimal profile passed. NOT_READY = missing/failed required checks. NOT_APPLICABLE = Linux-only tool. Successful checks do not guarantee runtime or every project.
+READY_FULL_WINDOWS = supported full profile probes and self-tests passed. READY_CORE = minimal profile passed. READY_CORE_FULL_INCOMPLETE = core APK tools are ready, but at least one full-profile dependency failed (installer returns nonzero; retry Repair). NOT_READY = required core checks failed. NOT_APPLICABLE = Linux-only tool. Successful checks do not guarantee runtime or every project.
 
 ```bat
 START.bat doctor

@@ -29,6 +29,8 @@ def environment(root=ROOT, original=None):
                     raise ValueError("Managed tool missing: "+key+"; run INSTALL.bat -Repair")
                 env[key]=value
         env["PATH"]=os.pathsep.join(dict.fromkeys(paths+env.get("PATH","").split(os.pathsep)))
+    else:
+        print("WARNING: no managed tool environment. Run INSTALL.bat -Repair (or -CoreOnly -Repair for APK tools). Using existing PATH.",file=sys.stderr)
     env["PATH"]=str(Path(sys.executable).parent)+os.pathsep+env.get("PATH","")
     return env
 
