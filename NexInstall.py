@@ -38,8 +38,9 @@ bounds = [('cryptography',(44,),(47,)), ('argon2-cffi',(23,1),(26,)), ('pyzipper
 def version(n):
     return tuple(map(int,re.match(r'\\d+(?:\\.\\d+)*',m.version(n)).group().split('.')))
 try:
+    import cryptography, argon2, pyzipper, pypdf, msoffcrypto, zstandard, brotli, msgpack, lz4.frame, yaml
     sys.exit(0 if all(lo <= version(n) < hi for n,lo,hi in bounds) else 1)
-except (m.PackageNotFoundError,AttributeError,ValueError): sys.exit(1)
+except (m.PackageNotFoundError,AttributeError,ValueError,ImportError,OSError): sys.exit(1)
 """
 
 class InstallError(Exception):

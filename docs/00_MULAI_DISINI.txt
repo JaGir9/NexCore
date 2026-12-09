@@ -1,4 +1,6 @@
 PANDUAN INSTALL TERKINI: V333_FULL_INSTALL_ID_EN.txt
+PANDUAN SMART RECOVERY: V333_SMART_RECOVERY_ID_EN.txt
+PANDUAN DECODER: V333_DECODER_GUIDE_ID_EN.txt
 Panduan versi lama hanya referensi historis; jangan ulangi instalasi manual.
 
 NEXCORE 2.0.0 | PRIVATE DEVELOPER EDITION
@@ -29,4 +31,4 @@ Setiap operasi menulis ke subfolder unik. File sumber tidak dihapus.
 NexCore v2 mendukung 60 pilihan menu. Adapter eksternal memerlukan tool
 yang sesuai. Tidak ada jaminan semua proyek dapat dibangun, semua
 enkripsi dapat dibuka, atau APK tidak dapat dibongkar.
-Status: kode diunggah, self-test tersedia, pengujian nyata belum dikonfirmasi.
+Status: lihat GitHub Actions untuk hasil pengujian versi terbaru. Uji perangkat nyata tetap diperlukan.

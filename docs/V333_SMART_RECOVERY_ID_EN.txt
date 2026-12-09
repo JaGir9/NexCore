@@ -1,0 +1,162 @@
+NEXCORE V3.3.3 - SMART RECOVERY & AUTOMATIC TOOLCHAIN
+====================================================
+PANDUAN PENGGUNA / INDONESIAN + ENGLISH
+
+A. TUJUAN DAN BATAS
+NexCore adalah workspace lokal untuk APK dan proyek Android yang dimiliki
+atau diizinkan untuk dianalisis/dibangun. Recovery tidak sama dengan
+source asli. Encoding, kompresi, metadata, enkripsi dan bytecode adalah
+hal berbeda. Tidak ada mesin pembuka universal untuk semua proteksi.
+Data dengan enkripsi sah memerlukan kunci/password dan algoritma asli.
+Hash kriptografi tidak bisa dibalik. Format proprietary perlu spesifikasi.
+
+B. UPDATE WINDOWS TANPA MENGHAPUS DATA
+1. Tutup proses NexCore.
+2. CMD:
+   cd /d "D:\Master\NexCore-V333"
+   git pull --ff-only
+   INSTALL.bat -Repair -Yes
+   START.bat self-test
+   START.bat
+   -Yes hanya jika telah menyetujui lisensi paket dan Android SDK.
+   Git pull hanya untuk folder hasil git clone; untuk versi ZIP unduh
+   release branch dan ekstrak source terbaru dengan backup lokal, tanpa
+   menghapus APK, OUTPUT, .venv, atau .nexcore-tools.
+3. Jika hanya menggunakan APK dan decoder, alternatif:
+   INSTALL.bat -CoreOnly -Repair -Yes
+4. Periksa:
+   START.bat doctor
+   .nexcore-tools\INSTALL_REPORT.txt
+   READY_CORE berarti kebutuhan inti tersedia.
+   READY_CORE_FULL_INCOMPLETE: core siap, tool full tambahan belum siap.
+   READY_FULL_WINDOWS: pemeriksaan full profile berhasil.
+   NOT_READY: core belum lengkap.
+5. START otomatis memeriksa paket Python yang kompatibel, import library,
+   JDK/Apktool/JADX/AAPT2/APKSigner/Zipalign/Gradle. Jika kurang, menawarkan
+   CoreOnly Repair dengan persetujuan lisensi. Tidak mengunduh saat input
+   proyek diproses. Full profile opsional tetap melalui INSTALL.bat.
+   Core repair tidak menggantikan pemeriksaan seluruh tool opsional.
+
+C. MENU
+01 Full Auto Smart Recovery + Report Only Audit
+02 Full Auto Rebuild + Report Only Audit
+03 Authorized product fork
+04 Create offline web app
+05 Security audit
+06 Baseline rebuild
+07 Backup workspace
+08 Generate signing key
+09 Advanced tools (60 legacy actions)
+10 Doctor
+11 Self-test
+12 Smart format inspector
+13 Kotlin metadata declaration reader
+00 Exit
+
+D. MENU 01 - ALUR OTOMATIS
+1. Taruh file pada APK/, APKS/ atau INPUT/ (atau masukkan path lengkap).
+2. Pilih 01, nomor/nama file/path, lalu YES untuk proyek yang diizinkan.
+3. Format paket ZIP diperiksa dari central directory, bukan ekstensi.
+4. APK yang didukung: original disalin, Apktool memulihkan PROJECT;
+   JADX mencoba decompile, retry simple pada error atau satu thread
+   pada OOM. ANALYSIS_ONLY/ANALYSIS_RETRY bukan sumber compile.
+5. Codec reversible lama memulihkan aset yang tervalidasi. Tidak semua
+   file encoded bisa dipetakan secara reversible. DECODED tidak berisi
+   semua data aplikasi. Jangan edit ANALYSIS_ONLY untuk rebuild.
+6. Audit Report Only, inventory, format survey dan Kotlin summary berjalan
+   otomatis. Tidak mengeksekusi kode input, menebak kunci atau menyimpan
+   payload tambahan. Periksa laporan coverage/batas sebelum mengambil
+   kesimpulan. Nama/tipe/deklarasi metadata tidak di-resolve seluruhnya.
+7. Workspace lengkap untuk tahap rebuild hanya jika RECOVERY_MAP.json
+   dan PROJECT dibuat. Status RECOVERY_WORKSPACE_READY bukan jaminan
+   hasil APK valid/running. Jalankan menu 06 sebelum edit.
+8. APKS/XAPK/APKM/multi-APK ZIP dan AAB: hanya inventory paket dan copy
+   original. REPORT_ONLY_PACKAGE bukan kegagalan download atau izin.
+   Tidak membuat source rebuild atau otomatis menyatukan split.
+   Gunakan source resmi milik sendiri dan Gradle/bundletool yang sesuai.
+   APK candidate dengan manifest root belum menjamin bebas split.
+   Format tidak dikenal dipertahankan, bukan dianggap terenkripsi.
+
+E. DECODER DAN INSPECTOR
+Menu 01: codec reversible yang sudah ada (Base64, Base32, Hex, Base85,
+Ascii85, URL, gzip/bzip2/xz/lzma/zlib, dan deteksi berlapis terbatas).
+Menu 12: satu file yang dipilih; hasil struktur/ukuran/validasi, bukan
+ekspor isi mentah. Daftar:
+  Base16/32/32Hex/58/64/64URL/85/Ascii85
+  Unicode escape, HTML entity, URL, quoted-printable, UTF8/16/32
+  GZIP, BZIP2, XZ, LZMA, ZLIB, Zstandard, Brotli, LZ4 frame
+  JSON, XML, TOML, CSV, YAML events, MessagePack, protobuf wire,
+  CBOR definite-length, SQLite header.
+Auto mengenali signature kuat; data ambigu pilih format secara eksplisit.
+Kompresi file tunggal: hingga 4 lapisan signature kuat, input maksimum
+2 MiB, output setiap lapisan 8 MiB, total inspeksi 16 MiB.
+Tidak ada recursive decoding arbitrary strings dalam APK. Unknown tidak
+berarti encrypted. Tidak ada evaluasi source, query database, ekspor
+nilai credential, atau bypass autentikasi/pembayaran.
+Contoh:
+  START.bat inspect-format "D:\Data\sample.lz4"
+  START.bat inspect-format "D:\Data\sample.yaml" --format yaml
+  START.bat inspect-format "D:\Data\sample.cbor" --format cbor
+  START.bat metadata "D:\Data\AnimatorRes.java"
+Menu 13 membaca struktur Kotlin metadata yang didukung (1.4-2.2).
+Menu 01 otomatis membuat ringkasan agregat dari file Java referensi,
+batas 10.000 file, 512 KiB/file, total 64 MiB. Satu literal annotation
+per file; unknown version/kind/header-only ditandai. Tidak memulihkan
+source asli. Rujukan manual: V333_DECODER_GUIDE_ID_EN.txt.
+
+F. OUTPUT
+D:\Master\NexCore-V333\OUTPUT\
+   <app>-workspace-<id>\
+       ORIGINAL\
+       PROJECT\
+       DECODED\
+       ANALYSIS_ONLY\
+       ANALYSIS_RETRY\ (jika diperlukan)
+       REPORTS\
+           PACKAGE_STRUCTURE.txt/json (jika ZIP/APK)
+           FORMAT_SURVEY.txt/json
+           KOTLIN_METADATA_SUMMARY.txt/json
+           SMART_RECOVERY_STATUS.txt/json
+           DECODER_COVERAGE.txt/json
+           JADX_STATUS.txt/json (jika APK)
+           SECURITY_*.txt/json
+           RECOVERY_HISTORY.txt
+       RECOVERY_MAP.json
+   <app>-build-<id>\
+   format-review-<id>\
+   metadata-review-<id>\
+Output lama tidak dihapus. NEXCORE_HOME eksplisit tetap override.
+Signing key tetap di lokasi privat yang sudah ada.
+REPORT_ONLY_PACKAGE hanya berisi original dan laporan; tidak punya
+PROJECT atau RECOVERY_MAP. Tidak dapat dipilih untuk rebuild.
+FORMAT_SURVEY membaca header max 4 KiB/file, max 50.000 file dan 64 MiB
+total. Batas/read error dilaporkan. Signature saja bukan validasi penuh.
+
+G. DEPENDENSI
+Paket lama tetap: Python 3.11/3.12, JDK 17, Android CLI/SDK, Apktool,
+JADX, Gradle, 7zip dan tool full profile lainnya. Python libs:
+cryptography, argon2-cffi, pyzipper, pypdf, msoffcrypto-tool,
+zstandard, brotli, msgpack, lz4, PyYAML. Installer cek versi/import
+dan memasang yang kurang. Tidak perlu AI API.
+First install memerlukan internet. Setelah core siap, recovery lokal
+tidak perlu jaringan; build project tertentu mungkin perlu cache SDK,
+NDK dan dependency Gradle/Flutter/Node sesuai project. Buildozer Linux.
+Full profile tidak diklaim lulus sampai pengujian aktual berhasil.
+
+H. VALIDASI & KEAMANAN
+Baseline (06) sebelum edit. Rebuild (02) dengan kunci signing sah.
+Verifikasi APK, audit, kompatibilitas perangkat. Jangan gunakan hasil
+decompile sebagai source compile. Jangan publikasikan original APK,
+workspace, report pribadi atau key ke repo. Tidak ada klaim semua
+format/paket/enkripsi dapat dibuka atau source asli 100% dipulihkan.
+
+ENGLISH SUMMARY
+Default menu 01 performs existing authorized recovery plus safe package
+classification, header/metadata surveys and aggregate coverage. Split
+containers and AAB are explicitly report-only. Additional readers are
+local standalone format inspection, not bulk credential extraction or
+protection bypass. START offers consented repair for missing core
+dependencies; full optional Windows setup remains separately testable.
+Original, build/signing logic, existing reversible codecs, security
+policy and all legacy menu actions are preserved. Validate a baseline
+and real device before trusting a rebuild.

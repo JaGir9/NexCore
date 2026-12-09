@@ -1,5 +1,7 @@
 # V3.3.3 - Full automatic Windows toolchain
 
+- Smart Recovery: default automatic package identification, local APK input picker, aggregate signature and Kotlin metadata surveys, honest report-only handling of multi-APK containers/AAB; LZ4/YAML/CBOR/SQLite readers; bounded standalone compression chain; startup core dependency preflight and consented repair. Legacy codecs and build/signing/security remain unchanged.
+
 - Decoder update: bounded standalone format inspection, local Kotlin metadata structural reader, automatic dependency setup and aggregate recovery coverage. Existing reversible engine unchanged. No guarantee for arbitrary encryption or proprietary formats.
 
 - Hotfix: default output now `OUTPUT/` beside scripts, preserving explicit NEXCORE_HOME overrides and existing files. Bounded analysis-only JADX retry and honest status reports; original APK and build input unchanged.

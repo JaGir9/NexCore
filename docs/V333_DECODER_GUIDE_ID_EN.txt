@@ -31,7 +31,8 @@ Inspector membaca/validasi data, melaporkan format, ukuran dan statistik
 struktur tanpa mengekspor nilai mentah. Batas input 2 MiB/output 8 MiB.
 UTF16/32 mengharapkan BOM; base64/base32 padding sesuai standar.
 Protobuf tanpa schema hanya menghitung struktur wire, bukan arti field.
-CBOR, custom/proprietary, format tidak dikenal dan enkripsi yang belum
+CBOR definite-length, LZ4, YAML event dan SQLite header kini didukung.
+CBOR indefinite-length, custom/proprietary, format tidak dikenal dan enkripsi yang belum
 didukung dilaporkan sebagai perlu review. Tidak menebak key/password.
 
 3. MENU 13 — KOTLIN METADATA
@@ -71,3 +72,11 @@ full semantic parser or original source reconstruction.
 Existing 60 actions and reversible workspace codecs remain unchanged.
 External decompilers and project-specific dependencies remain subject
 to upstream limitations. Use authorized projects only.
+
+6. SMART RECOVERY UPDATE
+Menu 01 otomatis membuat FORMAT_SURVEY, KOTLIN_METADATA_SUMMARY dan
+SMART_RECOVERY_STATUS. Input paket split/AAB hanya laporan struktur
+PACKAGE_STRUCTURE dan salinan original; bukan workspace rebuild.
+Menu 12: hingga 4 lapisan kompresi dengan signature kuat untuk file
+satuan yang dipilih. Limit total 16 MiB; hasil laporan, bukan payload.
+Lihat V333_SMART_RECOVERY_ID_EN.txt untuk panduan terbaru.

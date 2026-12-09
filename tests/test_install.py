@@ -89,6 +89,15 @@ class InstallerTests(unittest.TestCase):
                 self.assertEqual(i.save(),1)
                 self.assertEqual(json.loads((root/"managed/environment.json").read_text()),config)
 
+    def test_start_preflight_requires_no_download(self):
+        from types import SimpleNamespace
+        with patch.object(NexLaunch,"environment",return_value={"PATH":"fixture"}),patch("NexLaunch.subprocess.run",side_effect=[SimpleNamespace(returncode=0),SimpleNamespace(returncode=0)]) as run:
+            self.assertEqual(NexLaunch.check_ready(),0)
+            self.assertEqual(run.call_count,2)
+        with patch.object(NexLaunch,"environment",return_value={"PATH":"fixture"}),patch("NexLaunch.subprocess.run",return_value=SimpleNamespace(returncode=1)) as run:
+            self.assertEqual(NexLaunch.check_ready(),1)
+            self.assertEqual(run.call_count,1)
+
     def test_flutter_manifest_validation(self):
         from NexToolchain import stable_flutter
         h="a"*64

@@ -291,6 +291,7 @@ def inspect(raw,mode="auto"):
             while next_kind in COMPRESSIONS and len(chain)<4 and budget<16*1024*1024:
                 out=decode_bytes(out,next_kind)
                 budget+=len(out)
+                if budget>16*1024*1024: raise ValueError("Total compression inspection budget exceeded")
                 chain.append(next_kind)
                 next_kind=identify(out)
             result.update(compression_chain=chain,terminal_detected=next_kind,

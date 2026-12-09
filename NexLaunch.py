@@ -34,7 +34,32 @@ def environment(root=ROOT, original=None):
     env["PATH"]=str(Path(sys.executable).parent)+os.pathsep+env.get("PATH","")
     return env
 
+def check_ready():
+    """Fast local startup preflight, never downloads anything."""
+    from NexInstall import REQ_CHECK
+    try:
+        env=environment()
+        dependencies=subprocess.run([sys.executable,"-c",REQ_CHECK],cwd=ROOT,env=env,timeout=45)
+        if dependencies.returncode:
+            print("NEXCORE PRECHECK: Python dependencies missing or incompatible.")
+            return 1
+        script="""import NexCore as c
+required=("java","keytool","apktool","jadx","aapt2","apksigner","zipalign","gradle")
+missing=[]
+for name in required:
+    try: c.tool(name)
+    except c.NexError: missing.append(name)
+if missing: print("NEXCORE PRECHECK: missing core tools: "+", ".join(missing))
+raise SystemExit(bool(missing))
+"""
+        return subprocess.run([sys.executable,"-c",script],cwd=ROOT,env=env,timeout=45).returncode
+    except (OSError,ValueError,subprocess.SubprocessError) as e:
+        print("NEXCORE PRECHECK:",type(e).__name__,str(e))
+        return 1
+
 def main():
+    if sys.argv[1:]==["--check-ready"]:
+        return check_ready()
     try:
         return subprocess.call([sys.executable,str(ROOT/"NexCoreV3.py"),*sys.argv[1:]],cwd=ROOT,env=environment())
     except (OSError,ValueError) as e:

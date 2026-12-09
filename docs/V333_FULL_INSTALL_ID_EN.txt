@@ -149,3 +149,10 @@ Jalankan git pull --ff-only, kemudian INSTALL.bat -Repair -Yes.
 Dependensi tambahan zstandard, brotli, msgpack otomatis dipasang.
 Menu 12: inspeksi format file tunggal. Menu 13: struktur metadata Kotlin.
 Tidak perlu library Java metadata tambahan. Lihat V333_DECODER_GUIDE_ID_EN.txt.
+
+13. SMART RECOVERY & STARTUP PRECHECK
+START.bat sekarang memeriksa dependency core dan tool Android lokal.
+Jika hilang, installer CoreOnly Repair ditawarkan dengan persetujuan
+lisensi. INSTALL.bat -Repair -Yes tetap full optional profile.
+Dependensi Python baru: lz4 dan PyYAML (otomatis); offline/check-only
+tidak melakukan download. Lihat V333_SMART_RECOVERY_ID_EN.txt.

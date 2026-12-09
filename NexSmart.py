@@ -105,8 +105,10 @@ def format_survey(project,mapping):
         seen+=1
         try:
             with p.open("rb") as f:
-                raw=f.read(min(HEADER_BYTES,MAX_HEADER_TOTAL-total))
+                allowance=min(HEADER_BYTES,MAX_HEADER_TOTAL-total)
+                raw=f.read(allowance)
             total+=len(raw)
+            if allowance<HEADER_BYTES and len(raw)==allowance: limited=True
             counts[header_kind(raw)]+=1
         except OSError: errors+=1
     return {"status":"LIMITED" if limited or errors else "SURVEY_COMPLETE",
@@ -148,7 +150,7 @@ def metadata_survey(root):
             for k in ("constructor_count","function_count","property_count","type_alias_count"):
                 if k in r: declarations[k]+=r[k]
         except OSError: errors+=1
-    return {"status":"UNAVAILABLE" if not available else "LIMITED" if limited or skipped or errors else "SURVEY_COMPLETE",
+    return {"status":"UNAVAILABLE" if not available else "LIMITED" if limited or skipped or errors else "NO_JAVA_FILES" if not seen else "SURVEY_COMPLETE",
             "java_files_examined":seen,"bytes_read":total,"skipped_files":skipped,"read_errors":errors,
             "metadata_status_counts":dict(statuses),"version_counts":dict(versions),
             "declaration_kind_counts":dict(kinds),"declaration_totals":dict(declarations),
@@ -159,7 +161,7 @@ def recovery_reports(ws,project,mapping):
     survey=format_survey(project,mapping)
     metadata=metadata_survey(ws/"ANALYSIS_ONLY"/"sources")
     # JADX can be missing/partial. Do not double-count its retry output.
-    if metadata["status"]=="UNAVAILABLE":
+    if metadata["status"] in ("UNAVAILABLE","NO_JAVA_FILES"):
         metadata=metadata_survey(ws/"ANALYSIS_RETRY"/"sources")
         metadata["source"]="ANALYSIS_RETRY"
     else: metadata["source"]="ANALYSIS_ONLY"

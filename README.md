@@ -1,4 +1,4 @@
-# NexCore V3.3.3 — Full Automatic Windows Toolchain
+# NexCore V3.3.3 — Smart Recovery & Automatic Windows Toolchain
 
 **One installer, then one launcher.** Full native Windows setup is the default. Authorized APK recovery, manual editing, hybrid rebuild, signing, Report Only audit and 60 legacy menu actions remain.
 
@@ -65,11 +65,25 @@ Menu 01 additionally writes aggregate DECODER_COVERAGE.txt/json without exposing
 
 [Complete decoder guide](docs/V333_DECODER_GUIDE_ID_EN.txt)
 
+## Smart recovery update
+
+Menu 01 automatically runs package identification, the existing reversible recovery, original preservation, Apktool, bounded JADX retry, report-only audit, header-format survey and aggregate Kotlin declaration analysis. Reports are under `OUTPUT/<workspace>/REPORTS/`. The new inspections do not export decoded credentials, arbitrary embedded strings or private keys, and do not modify PROJECT or APK bytes. They identify/validate formats and metadata rather than claiming universal decryption.
+
+- Pick an APK directly from the local `APK/`, `APKS/` or `INPUT/` folder.
+- APKS/XAPK/APKM/multi-APK ZIP candidates (including renamed .apk files) and AAB receive a package inventory and an original copy, not a rebuild workspace. No automatic split merging or signing. Use authorized original source and official Android build/package tools.
+- Automatic header survey: DEX, class/native candidates, ZIP/RAR/7z, SQLite, image/PDF signatures, known protected envelopes, compression and BOMs. Unknown signature does not mean encrypted.
+- Automatic Kotlin summary: first literal annotation per eligible Java analysis file; supported declaration schema subset only. Aggregate counts and status, no arbitrary string/credential extraction.
+- Menu 12 adds LZ4, definite-length CBOR, YAML event parsing and SQLite header inspection, plus up to four strong-signature compression layers on a selected file. Existing decoder output remains report-only. YAML objects are not constructed and SQL is never run.
+- START.bat now checks core dependency versions/imports and required tools. On Windows, missing core dependencies trigger an installer offer (one explicit package-license consent). No network installation while processing input files. The full optional profile is still installed with INSTALL.bat -Repair -Yes after accepting licenses.
+- `READY_FULL_WINDOWS` still requires successful full-profile checks; `READY_CORE_FULL_INCOMPLETE` is not full readiness.
+
+[Smart Recovery manual (ID/EN)](docs/V333_SMART_RECOVERY_ID_EN.txt)
+
 ## Main menu
 
 | Number | Operation |
 |---|---|
-| 01 | Full Auto Recovery + Report Only Audit |
+| 01 | Full Auto Smart Recovery + Report Only Audit |
 | 02 | Full Auto Rebuild + Report Only Audit |
 | 03 | Authorized product fork |
 | 04 | Create offline WebView source |
