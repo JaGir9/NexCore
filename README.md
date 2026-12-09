@@ -53,6 +53,18 @@ New workspaces, APK builds, audit reports and backups default to `OUTPUT/` along
 
 Recovery runs Apktool first. JADX remains analysis-only: on a reported decompilation error it retries once in simple mode with two threads; on a JVM memory error it retries auto mode with one thread. The normal output remains in `ANALYSIS_ONLY/`; retries go into `ANALYSIS_RETRY/`. See `REPORTS/JADX_STATUS.txt` and `.json`, `jadx.log` and (when attempted) `jadx_retry.log`. Successful analysis does not guarantee fully reconstructed Java; no error is hidden. `PROJECT/` and original preservation/signing/audit behavior are unchanged.
 
+## Decoder and metadata update (V3.3.3)
+
+Menu 12 inspects one explicitly selected standalone data file (maximum 2 MiB; output budget 8 MiB). Auto mode recognizes only strong format signatures. Select ambiguous encodings explicitly. Supports Base16/32/32hex/58/64/64url/85/Ascii85, percent URL, HTML entities, Unicode escapes, quoted-printable, UTF-8/16/32, gzip/bzip2/xz/lzma/zlib/zstd/Brotli and JSON/XML/TOML/CSV/MessagePack/Protocol Buffers structure. Protobuf requires its original schema for semantic field meanings. Report contains format/size/structure, not raw decoded values.
+
+Menu 13 reads a selected Java reference containing literal Kotlin Metadata and interprets the actual data1 binary declaration envelope (supported class/package subset, versions 1.4–2.2). Example: AnimatorRes reports ANNOTATION_CLASS, one constructor, zero functions/properties. No Java execution or app class loading. Unknown versions/kinds remain header-only. It is not the complete JetBrains metadata reader; names/types/extensions are not resolved. This local implementation avoids the failed Maven dependency; no separate Java metadata installation is needed.
+
+`INSTALL.bat -Repair -Yes` automatically installs new Python dependencies (zstandard, brotli, msgpack) and skips compatible tools. No downloads during recovery. Existing reversible codec and archive/decryption adapters remain unchanged. Proper decryption requires the legitimate key/password and algorithm. No bulk secret extraction, arbitrary executable loading or automatic bypass of protections.
+
+Menu 01 additionally writes aggregate DECODER_COVERAGE.txt/json without exposing payloads. Manual inspection reports are in OUTPUT/format-review-* and OUTPUT/metadata-review-*. The new tools are read-only; they do not change PROJECT, original bytes, rebuild mapping, signing or security policy.
+
+[Complete decoder guide](docs/V333_DECODER_GUIDE_ID_EN.txt)
+
 ## Main menu
 
 | Number | Operation |
@@ -68,6 +80,8 @@ Recovery runs Apktool first. JADX remains analysis-only: on a reported decompila
 | 09 | Advanced tools — 60 legacy actions |
 | 10 | Doctor |
 | 11 | Self-test |
+| 12 | Smart format inspector |
+| 13 | Kotlin metadata declaration reader |
 | 00 | Exit |
 
 01 recover original; 06 test baseline; edit PROJECT/DECODED manually; 02 rebuild and choose authorized signing. ANALYSIS_ONLY is not compiled. Report Only audit does not alter app logic, export secret values, or validate live payments. Signing requires an authorized key or legitimate alternative. Use official sandbox/device tests. Do not distribute unresolved critical findings. Recovery and runtime compatibility are not universal.

@@ -31,8 +31,14 @@ class DecoderTests(unittest.TestCase):
         self.assertEqual(h["d1"][0][0],"\0")
         self.assertEqual(h["d2"][0],"Landroidx/annotation/AnimatorRes;")
         self.assertEqual(h["xi"],48)
-        with tempfile.TemporaryDirectory() as td:
-            self.assertEqual(d.kotlin_summary(FIXTURE,Path(td))["status"],"HEADER_ONLY")
+        result=d.kotlin_summary(FIXTURE)
+        self.assertEqual(result["status"],"STRUCTURE_READ",result)
+        self.assertEqual(result["declaration_kind"],"ANNOTATION_CLASS")
+        self.assertEqual(result["function_count"],0)
+        self.assertEqual(result["property_count"],0)
+        self.assertEqual(result["constructor_count"],1)
+        self.assertFalse(result["payload_exported"])
+        self.assertEqual(d.kotlin_summary(FIXTURE.replace("1, 9, 0","9, 9, 0"))["status"],"HEADER_ONLY")
     def test_structure_privacy(self):
         raw=b'{"example":"PRIVATE_FIXTURE_VALUE"}'
         result=d.inspect(raw,"auto")
@@ -52,15 +58,6 @@ class DecoderTests(unittest.TestCase):
     def test_reject_large_and_xml_entities(self):
         with self.assertRaises(ValueError): d.decode_bytes(gzip.compress(b"x"*(d.MAX_OUTPUT+1)),"gzip")
         with self.assertRaises(ValueError): d.structure_summary(b'<!DOCTYPE x [<!ENTITY y SYSTEM "file:///x">]><x>&y;</x>',"xml")
-
-class MetadataIntegrationTests(unittest.TestCase):
-    def test_official_kotlin_reader(self):
-        self.assertTrue(all(p.is_file() for p in d.metadata_jars()),"Kotlin metadata dependencies not installed")
-        result=d.kotlin_summary(FIXTURE)
-        self.assertEqual(result["status"],"PARSED",result)
-        self.assertEqual(result["function_count"],0)
-        self.assertEqual(result["property_count"],0)
-        self.assertFalse(result["payload_exported"])
 
 if __name__=="__main__":
     unittest.main()

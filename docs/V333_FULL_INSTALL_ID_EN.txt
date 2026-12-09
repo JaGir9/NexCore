@@ -143,3 +143,9 @@ JADX auto gagal dengan jumlah error: retry simple, 2 threads, sekali.
 Error heap JVM: retry auto, 1 thread, sekali. Log dan hasil tetap terpisah:
 ANALYSIS_ONLY/, ANALYSIS_RETRY/, REPORTS/JADX_STATUS.txt dan .json.
 Retry bukan jaminan source Java sempurna; gunakan PROJECT untuk rebuild.
+
+12. DECODER UPDATE
+Jalankan git pull --ff-only, kemudian INSTALL.bat -Repair -Yes.
+Dependensi tambahan zstandard, brotli, msgpack otomatis dipasang.
+Menu 12: inspeksi format file tunggal. Menu 13: struktur metadata Kotlin.
+Tidak perlu library Java metadata tambahan. Lihat V333_DECODER_GUIDE_ID_EN.txt.

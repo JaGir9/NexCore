@@ -429,8 +429,6 @@ class Installer:
                 x["required"] and x["status"] in {"MISSING","FAILED"} for x in self.rows))
             if not self.core_only:
                 self.sevenzip()
-                from NexMetadataInstall import install_metadata
-                install_metadata(self)
                 from NexToolchain import install_extended
                 install_extended(self)
         return self.save()

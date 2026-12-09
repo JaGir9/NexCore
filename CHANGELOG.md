@@ -1,5 +1,7 @@
 # V3.3.3 - Full automatic Windows toolchain
 
+- Decoder update: bounded standalone format inspection, local Kotlin metadata structural reader, automatic dependency setup and aggregate recovery coverage. Existing reversible engine unchanged. No guarantee for arbitrary encryption or proprietary formats.
+
 - Hotfix: default output now `OUTPUT/` beside scripts, preserving explicit NEXCORE_HOME overrides and existing files. Bounded analysis-only JADX retry and honest status reports; original APK and build input unchanged.
 
 - Hotfix: save a verified core environment when a full-profile adapter fails, so installed APK tools remain available. Partial full installation remains a nonzero exit and has its own status; no false full-ready claim.

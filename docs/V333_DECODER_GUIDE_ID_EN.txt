@@ -1,0 +1,73 @@
+NEXCORE V3.3.3 — DECODER & KOTLIN METADATA UPDATE
+================================================
+PANDUAN INDONESIA / ENGLISH SUMMARY
+
+1. UPDATE WINDOWS
+    cd /d "D:\Master\NexCore-V333"
+    git pull --ff-only
+    INSTALL.bat -Repair -Yes
+    START.bat self-test
+    START.bat
+Gunakan -Yes hanya setelah menyetujui lisensi yang berlaku.
+Tidak perlu menghapus .venv, tool atau hasil OUTPUT.
+Installer memasang Python dependencies yang belum ada:
+zstandard, brotli dan msgpack, selain requirements sebelumnya.
+Jika seluruh paket tambahan (mis. Flutter) gagal tetapi core siap,
+lihat READY_CORE_FULL_INCOMPLETE dan laporan installer.
+Jalankan INSTALL.bat -CoreOnly -Repair -Yes jika hanya butuh core
+APK + decoder Python. Tidak perlu library Kotlin eksternal.
+Setelah setup, inspeksi/metadata dapat berjalan offline.
+
+2. MENU 12 — SMART FORMAT INSPECTOR
+Pilih satu file data milik sendiri. Auto mengenali signature kuat;
+pilih format secara eksplisit bila ambigu.
+    START.bat inspect-format "D:\Data\sample.txt" --format unicode
+    START.bat inspect-format "D:\Data\sample.json" --format auto
+Format: base16, base32, base32hex, base58, base64, base64url, base85,
+ascii85, url, html, unicode, quoted-printable, utf8, utf16, utf32,
+gzip, bzip2, xz, lzma, zlib, zstd, brotli, json, xml, toml, csv,
+msgpack, protobuf.
+Inspector membaca/validasi data, melaporkan format, ukuran dan statistik
+struktur tanpa mengekspor nilai mentah. Batas input 2 MiB/output 8 MiB.
+UTF16/32 mengharapkan BOM; base64/base32 padding sesuai standar.
+Protobuf tanpa schema hanya menghitung struktur wire, bukan arti field.
+CBOR, custom/proprietary, format tidak dikenal dan enkripsi yang belum
+didukung dilaporkan sebagai perlu review. Tidak menebak key/password.
+
+3. MENU 13 — KOTLIN METADATA
+    START.bat metadata "D:\Data\AnimatorRes.java"
+File harus memuat literal @Metadata dan import kotlin.Metadata atau
+anotasi fully qualified. Pembaca lokal membaca marker BitEncoding,
+data1, string-table framing, dan struktur Protobuf deklarasi class/
+package. Tidak mengeksekusi source atau memuat class aplikasi.
+Subset versi metadata 1.4–2.2, kind class/file facade/multifile part.
+Kind lain/versi baru/format tidak valid: HEADER_ONLY atau REVIEW_REQUIRED.
+Nama, jenis tipe dan extension tidak di-resolve; bukan parser Kotlin
+lengkap. xi simbolik tidak diterjemahkan, dicatat unresolved.
+Contoh AnimatorRes: ANNOTATION_CLASS, version 1.9.0, 1 constructor,
+0 functions, 0 properties. Tidak ada kode metode tersembunyi dalam
+metadata tersebut. Ini bukan dekompilasi source asli.
+Referensi schema: https://github.com/JetBrains/kotlin/blob/v2.2.21/core/metadata/src/metadata.proto
+BitEncoding: https://github.com/JetBrains/kotlin/blob/v2.2.21/core/metadata.jvm/src/org/jetbrains/kotlin/metadata/jvm/deserialization/BitEncoding.java
+
+4. OUTPUT
+OUTPUT/format-review-*/DECODER_REPORT.txt + .json
+OUTPUT/metadata-review-*/DECODER_REPORT.txt + .json
+OUTPUT/<workspace>/REPORTS/DECODER_COVERAGE.txt + .json
+Menu 01 menulis statistik inventory dan codec reversible yang sudah
+diproses. Tidak berarti setiap file berhasil di-decode.
+ORIGINAL, PROJECT, DECODED, ANALYSIS_ONLY, ANALYSIS_RETRY dan signing
+tetap menggunakan aturan lama. Hasil inspector bukan build input.
+Tidak ada perubahan otomatis pada bytecode, mekanisme pembayaran,
+autentikasi atau kunci. Audit tetap Report Only.
+
+5. LIMITATIONS
+Encoding, compression and encryption are different. No universal
+decryption, guessing passwords, or breaking cryptographic protection.
+Existing legacy decryption requires the legitimate key/password.
+The new inspector does not extract hidden credentials or export
+payloads. The Kotlin decoder is a bounded structural subset, not a
+full semantic parser or original source reconstruction.
+Existing 60 actions and reversible workspace codecs remain unchanged.
+External decompilers and project-specific dependencies remain subject
+to upstream limitations. Use authorized projects only.

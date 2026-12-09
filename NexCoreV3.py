@@ -540,6 +540,7 @@ def recover(p, args):
                "files": rec, "warnings": warnings, "analysis_hashes": analysis_hashes,
                "project_inventory": inventory(project), "original_package": package, "engine_version": VERSION,
                "original_apk_network": apk_network}
+    decoder.workspace_coverage(mapping, reports)
     mapping["jadx_analysis"] = analysis_result
     mapping["apk_security_baseline"] = apk_security
     mapping["original_apk_sha256"] = apk_reference_sha

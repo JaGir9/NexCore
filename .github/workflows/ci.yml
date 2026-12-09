@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements.txt
-      - run: python -m py_compile NexCore.py NexCoreV3.py NexNetwork.py NexAudit.py NexHybrid.py NexProduct.py NexJadx.py NexDecode.py NexMetadataInstall.py tests/test_decoder.py tests/test_jadx_recovery.py tests/test_v33.py tests/test_v331.py tests/test_network.py tests/android_roundtrip.py
+      - run: python -m py_compile NexCore.py NexCoreV3.py NexNetwork.py NexAudit.py NexHybrid.py NexProduct.py NexJadx.py NexDecode.py tests/test_decoder.py tests/test_jadx_recovery.py tests/test_v33.py tests/test_v331.py tests/test_network.py tests/android_roundtrip.py
       - run: python NexCore.py self-test
       - run: python NexCoreV3.py self-test
       - run: python -m py_compile NexInstall.py NexLaunch.py NexToolchain.py tests/test_install.py
@@ -109,31 +109,3 @@ jobs:
           include-hidden-files: true
           if-no-files-found: ignore
 
-  metadata-reader:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - run: python -m pip install -r requirements.txt
-      - name: Fetch and verify official Kotlin reader
-        shell: bash
-        run: |
-          python - <<'PY'
-          from NexMetadataInstall import official_hash, META_NAMES, META_VERSION, MAVEN, TOOLS
-          from NexInstall import download
-          import shutil
-          dest=TOOLS/"kotlin-metadata"
-          dest.mkdir(parents=True,exist_ok=True)
-          for name in META_NAMES:
-              filename=name+"-"+META_VERSION+".jar"
-              src=download(MAVEN+name+"/"+META_VERSION+"/"+filename,official_hash(name),TOOLS/"downloads")
-              shutil.copy2(src,dest/filename)
-          PY
-      - run: python -m unittest tests.test_decoder.MetadataIntegrationTests

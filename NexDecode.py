@@ -11,12 +11,9 @@ import html
 import io
 import json
 import lzma
-import os
 from pathlib import Path
 import quopri
 import re
-import struct
-import subprocess
 import tomllib
 import urllib.parse
 import xml.etree.ElementTree as ET
@@ -27,8 +24,6 @@ ROOT = Path(__file__).resolve().parent
 MAX_INPUT = 2 * 1024 * 1024
 MAX_OUTPUT = 8 * 1024 * 1024
 MAX_FIELDS = 10000
-META_VERSION = "2.2.21"
-META_NAMES = ("kotlin-metadata-jvm", "kotlin-stdlib")
 FORMATS = ("auto","base16","base32","base32hex","base64","base64url","base58","base85","ascii85",
            "url","html","unicode","quoted-printable","utf8","utf16","utf32","gzip","bzip2",
            "xz","lzma","zlib","zstd","brotli","json","xml","toml","csv","msgpack","protobuf")
@@ -229,78 +224,162 @@ def inspect(raw,mode="auto"):
         # The existing explicit reversible workspace codec is unchanged.
     return result
 
+def annotation_body(source, start):
+    """Find a literal annotation's closing paren, respecting quoted strings."""
+    quote=False; escape=False; depth=1
+    for i in range(start,len(source)):
+        ch=source[i]
+        if quote:
+            if escape: escape=False
+            elif ch=="\\": escape=True
+            elif ch=='"': quote=False
+        elif ch=='"': quote=True
+        elif ch=="(": depth+=1
+        elif ch==")":
+            depth-=1
+            if depth==0: return source[start:i]
+    raise ValueError("Unterminated Kotlin annotation")
+
 def java_metadata(source):
-    """Read one literal annotation from a chosen Java reference file; no Java evaluation."""
+    """Read one literal Kotlin annotation, not arbitrary strings or application code."""
     if len(source)>MAX_INPUT: raise ValueError("Input exceeds limit")
     if not re.search(r"(?m)^\s*import\s+kotlin\.Metadata\s*;",source) and "@kotlin.Metadata" not in source:
         raise ValueError("Expected a Kotlin Metadata annotation")
-    # Use only lexical annotation tokens. Reject concatenated/computed strings.
     token=re.search(r"@(?:kotlin\.)?Metadata\s*\(",source)
     if not token: raise ValueError("No Kotlin metadata annotation")
-    tail=source[token.end():]
-    literal=r'"(?:\\.|[^"\\\r\n])*"'
+    body=annotation_body(source,token.end())
+    # Read only literal array members, never evaluate Java expressions.
+    literal=re.compile(r'"(?:\\(?:u[0-9A-Fa-f]{4}|[nrtbf\\"\' ])|[^"\\\r\n])*"')
     def arr(name):
-        m=re.search(r"\b"+name+r"\s*=\s*\{("+r"(?:\s*"+literal+r"\s*,?)*"+r")\}",tail)
+        m=re.search(r"\b"+name+r"\s*=\s*\{",body)
         if not m: return []
-        values=re.findall(literal,m.group(1))
-        if len(values)>2048: raise ValueError("Too many metadata strings")
-        return [text_unescape(s[1:-1]) for s in values]
-    def scalar(name,default):
-        m=re.search(r"\b"+name+r"\s*=\s*(\d+)\s*[,)]",tail)
-        return int(m.group(1)) if m else default
-    mv=re.search(r"\bmv\s*=\s*\{\s*(\d+(?:\s*,\s*\d+)*)\s*\}",tail)
+        i=m.end(); values=[]
+        while True:
+            ws=re.match(r"\s*",body[i:]); i+=ws.end()
+            if i<len(body) and body[i]=="}": return values
+            item=literal.match(body,i)
+            if not item: raise ValueError("Metadata array must contain literal strings")
+            values.append(text_unescape(item.group()[1:-1]))
+            if len(values)>2048: raise ValueError("Too many metadata strings")
+            i=item.end()
+            ws=re.match(r"\s*",body[i:]); i+=ws.end()
+            if i<len(body) and body[i]=="}": return values
+            if i>=len(body) or body[i]!=",": raise ValueError("Invalid metadata array")
+            i+=1
+    mv=re.search(r"\bmv\s*=\s*\{\s*(\d+(?:\s*,\s*\d+)*)\s*\}",body)
     versions=[int(n) for n in mv.group(1).split(",")] if mv else []
+    def scalar(name,default):
+        m=re.search(r"\b"+name+r"\s*=\s*(\d+)\s*(?:,|$)",body)
+        return int(m.group(1)) if m else default
     d1,d2=arr("d1"),arr("d2")
     if not versions or len(versions)>8 or not d1 or sum(len(x) for x in d1+d2)>MAX_INPUT:
         raise ValueError("Missing or oversized metadata arrays")
-    kind=scalar("k",1)
-    xi=scalar("xi",0)
-    # JADX may render the flag as a symbolic constant: read-only lenient
-    # interpretation can proceed with zero, but explicitly report that gap.
-    xi_symbolic=bool(re.search(r"\bxi\s*=\s*(?!\d)[A-Za-z_]",tail))
-    return {"kind":kind,"version":versions,"d1":d1,"d2":d2,"xi":xi,"xi_symbolic":xi_symbolic}
+    return {"kind":scalar("k",1),"version":versions,"d1":d1,"d2":d2,"xi":scalar("xi",0),
+            "xi_symbolic":bool(re.search(r"\bxi\s*=\s*[A-Za-z_]",body))}
 
-def metadata_wire(header):
-    def enc(s): return base64.b64encode(s.encode("utf-8")).decode("ascii")
-    lines=[str(header["kind"]),",".join(map(str,header["version"])),str(header["xi"])]
-    for field in ("d1","d2"):
-        lines.append(str(len(header[field])))
-        lines.extend(enc(s) for s in header[field])
-    return "\n".join(lines)+"\n"
+def kotlin_bytes(strings):
+    """Kotlin BitEncoding: direct byte marker or legacy modulo-128/7-bit envelope.
+    Based on JetBrains Kotlin v2.2.21 BitEncoding/UtfEncoding format.
+    No class loading or code execution.
+    """
+    value="".join(strings)
+    if not value or len(value)>MAX_INPUT: raise ValueError("Invalid metadata data1")
+    if value[0]=="\x00":
+        return bytes(ord(c) for c in value[1:])
+    if value[0]=="\uffff": value=value[1:]
+    if any(ord(c)>127 for c in value): raise ValueError("Invalid legacy metadata encoding")
+    out=bytearray(); acc=0; bits=0
+    for c in value:
+        acc|=((ord(c)-1)&127)<<bits
+        bits+=7
+        if bits>=8:
+            out.append(acc&255)
+            acc>>=8; bits-=8
+    return bytes(out)
 
-def metadata_jars(root=ROOT):
-    folder=root/".nexcore-tools/kotlin-metadata"
-    return [folder/(n+"-"+META_VERSION+".jar") for n in META_NAMES]
+def declaration_fields(raw):
+    """Return only field number, wire type and scalar for this bounded metadata parser."""
+    fields=[]; pos=0
+    while pos<len(raw):
+        tag,pos=read_varint(raw,pos)
+        num,wire=tag>>3,tag&7
+        if not 1<=num<=536870911 or wire not in (0,1,2,5): raise ValueError("Invalid metadata field")
+        value=None
+        if wire==0: value,pos=read_varint(raw,pos)
+        elif wire==1: pos+=8
+        elif wire==5: pos+=4
+        else:
+            n,pos=read_varint(raw,pos)
+            pos+=n
+        if pos>len(raw) or len(fields)>=MAX_FIELDS: raise ValueError("Metadata field limit or truncated payload")
+        fields.append((num,wire,value))
+    return fields
 
-def kotlin_summary(source,root=ROOT):
+def kotlin_summary(source):
+    """Subset of Kotlin JVM metadata v1.4-2.2 schema, read-only declaration statistics.
+    Decodes actual data1 bytes, validates delimited string table and class/package
+    protobuf wire framing. Does not resolve the name table, types or extensions.
+    Never exports data1/data2 strings, declaration names or executable code.
+    """
     h=java_metadata(source)
     result={"status":"HEADER_ONLY","metadata_kind":HEADER_TYPES.get(str(h["kind"]),"Unknown"),
             "metadata_version":h["version"],"d1_strings":len(h["d1"]),"d2_strings":len(h["d2"]),
             "symbolic_xi_unresolved":h["xi_symbolic"],"payload_exported":False}
-    jars=metadata_jars(root)
-    if not all(p.is_file() for p in jars):
-        result["note"]="Official Kotlin metadata reader missing; run INSTALL.bat -Repair."
+    version=(h["version"]+[0,0])[:2]
+    if not ((version[0]==1 and 4<=version[1]<=9) or (version[0]==2 and version[1]<=2)):
+        result["note"]="Metadata version outside supported structural subset."
+        return result
+    if h["kind"] not in (1,2,5):
+        result["note"]="Metadata kind only supported at header level."
         return result
     try:
-        proc=subprocess.run([core.tool("java"),"-Xmx256m","-cp",os.pathsep.join(map(str,jars)),
-                             str(root/"tools/MetadataRead.java")],input=metadata_wire(h),
-                            capture_output=True,text=True,encoding="utf-8",errors="replace",timeout=60)
-        if proc.returncode:
-            result["note"]="Kotlin metadata reader failed or metadata is unsupported; header preserved."
-            return result
-        parsed=json.loads(proc.stdout)
-        if not isinstance(parsed,dict) or parsed.get("status")!="PARSED":
-            raise ValueError("Invalid reader response")
-        result.update(parsed)
-    except (OSError,ValueError,subprocess.SubprocessError,core.NexError):
-        result["note"]="Reader unavailable or unsupported metadata; header preserved."
+        data=kotlin_bytes(h["d1"])
+        n,pos=read_varint(data,0)
+        if pos+n>=len(data): raise ValueError("Missing class/package payload")
+        declaration_fields(data[pos:pos+n]) # StringTableTypes framing.
+        fields=declaration_fields(data[pos+n:])
+        def count(number): return sum(1 for k,w,_ in fields if k==number and w==2)
+        if h["kind"]==1:
+            fq=[v for k,w,v in fields if k==3 and w==0]
+            if len(fq)!=1: raise ValueError("Missing class name index")
+            flags=[v for k,w,v in fields if k==1 and w==0]
+            if len(flags)>1 or (flags and flags[0]>0xffffffff): raise ValueError("Invalid flags")
+            class_kinds=("CLASS","INTERFACE","ENUM_CLASS","ENUM_ENTRY","ANNOTATION_CLASS","OBJECT","COMPANION_OBJECT","UNKNOWN")
+            # Kotlin Flags: annotation bit, visibility (3 bits), modality (2 bits), class kind (3 bits).
+            kind=class_kinds[((flags[0] if flags else 6)>>6)&7]
+            result.update(declaration_kind=kind,constructor_count=count(8),
+                          function_count=count(9),property_count=count(10),type_alias_count=count(11))
+        else:
+            result.update(function_count=count(3),property_count=count(4),type_alias_count=count(5))
+        result.update(status="STRUCTURE_READ",reader="LOCAL_KOTLIN_SCHEMA_SUBSET",
+                      note="Read-only top-level declaration structure; names/types/extensions not resolved. Not source code.")
+    except (ValueError,UnicodeError):
+        result["note"]="Metadata envelope or declaration structure unsupported; header retained."
     return result
+
+def workspace_coverage(mapping,reports):
+    """Aggregate existing recovery results without opening additional app payloads."""
+    formats={}
+    for row in mapping.get("project_inventory",{}).values():
+        name=row.get("format","unknown")
+        formats[name]=formats.get(name,0)+1
+    codecs={}
+    for row in mapping.get("files",[]):
+        for name in row.get("layers",[]):
+            codecs[name]=codecs.get(name,0)+1
+    result={"status":"FORMAT_COVERAGE","file_format_counts":formats,
+            "existing_reversible_codec_counts":codecs,
+            "decoded_copy_count":len(mapping.get("files",[])),"payload_exported":False,
+            "note":"Aggregate inventory only; format labels are not proof every file was decoded. Menu 12/13 for standalone authorized input."}
+    (reports/"DECODER_COVERAGE.json").write_text(json.dumps(result,indent=2),encoding="utf-8")
+    (reports/"DECODER_COVERAGE.txt").write_text("\n".join(f"{k}: {v}" for k,v in result.items())+"\n",encoding="utf-8")
 
 def save_report(path,mode,metadata=False):
     data=read_input(path)
     try:
         result=kotlin_summary(data.decode("utf-8")) if metadata else inspect(data,mode)
-    except (ValueError,UnicodeError,EOFError,OSError,ImportError,RecursionError,lzma.LZMAError,zlib.error) as e:
+    except Exception as e:
+        # Decoder/library errors are reported without exposing data in exceptions.
         result={"status":"REVIEW_REQUIRED","requested":"kotlin-metadata" if metadata else mode,
                 "error_type":type(e).__name__,"payload_exported":False,
                 "note":"Invalid/unsupported data or missing decoder. No source modified."}
