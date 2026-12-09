@@ -26,7 +26,7 @@ MAX_OUTPUT = 8 * 1024 * 1024
 MAX_FIELDS = 10000
 FORMATS = ("auto","base16","base32","base32hex","base64","base64url","base58","base85","ascii85",
            "url","html","unicode","quoted-printable","utf8","utf16","utf32","gzip","bzip2",
-           "xz","lzma","zlib","zstd","brotli","json","xml","toml","csv","msgpack","protobuf")
+           "xz","lzma","zlib","zstd","brotli","lz4","json","xml","toml","csv","yaml","msgpack","protobuf","cbor","sqlite")
 HEADER_TYPES = {"1":"Class","2":"FileFacade","3":"SyntheticClass","4":"MultiFileClassFacade","5":"MultiFileClassPart"}
 
 def limit_read(reader, maximum=MAX_OUTPUT):
@@ -65,7 +65,7 @@ def base58(data):
 
 def identify(raw):
     signatures=((b"\x1f\x8b","gzip"),(b"BZh","bzip2"),(b"\xfd7zXZ\x00","xz"),
-                (b"\x28\xb5\x2f\xfd","zstd"),(b"\xff\xfe\x00\x00","utf32"),(b"\x00\x00\xfe\xff","utf32"),
+                (b"\x28\xb5\x2f\xfd","zstd"),(b"\x04\x22\x4d\x18","lz4"),(b"\xd9\xd9\xf7","cbor"),(b"SQLite format 3\x00","sqlite"),(b"\xff\xfe\x00\x00","utf32"),(b"\x00\x00\xfe\xff","utf32"),
                 (b"\xff\xfe","utf16"),(b"\xfe\xff","utf16"),(b"\xef\xbb\xbf","utf8"))
     for prefix,mode in signatures:
         if raw.startswith(prefix): return mode
@@ -105,6 +105,9 @@ def decompress(raw,mode):
         import zstandard
         with zstandard.ZstdDecompressor(max_window_size=65536).stream_reader(io.BytesIO(raw),read_across_frames=True) as f:
             return limit_read(f)
+    if mode=="lz4":
+        import lz4.frame
+        with lz4.frame.open(io.BytesIO(raw),mode="rb") as f: return limit_read(f)
     if mode=="brotli":
         import brotli
         d=brotli.Decompressor()
@@ -117,7 +120,7 @@ def decompress(raw,mode):
     raise ValueError("Unknown compression")
 
 def decode_bytes(raw,mode):
-    if mode in ("gzip","bzip2","xz","lzma","zlib","zstd","brotli"):
+    if mode in ("gzip","bzip2","xz","lzma","zlib","zstd","brotli","lz4"):
         out=decompress(raw,mode)
     elif mode=="base16": out=base64.b16decode(raw.strip(),casefold=True)
     elif mode=="base32": out=base64.b32decode(raw.strip(),casefold=True)
@@ -174,7 +177,65 @@ def protobuf_summary(raw):
         wires[str(wire)]=wires.get(str(wire),0)+1
     return {"field_count":count,"wire_type_counts":wires,"schema":"required to interpret fields"}
 
+def cbor_summary(raw):
+    """Bounded definite-length CBOR structural reader, no object construction.
+    Tags are counted, not executed; map keys and values are never returned.
+    Indefinite-length and trailing data require manual review.
+    """
+    pos=0; items=0; types={}
+    def take(n):
+        nonlocal pos
+        if n<0 or pos+n>len(raw): raise ValueError("Truncated CBOR")
+        start=pos; pos+=n
+        return raw[start:pos]
+    def item(depth=0):
+        nonlocal items
+        if depth>48 or items>=MAX_FIELDS: raise ValueError("CBOR nesting/item limit")
+        initial=take(1)[0]; major,ai=initial>>5,initial&31
+        items+=1; types[str(major)]=types.get(str(major),0)+1
+        if ai<24: n=ai
+        elif ai in (24,25,26,27): n=int.from_bytes(take(1<<(ai-24)),"big")
+        else: raise ValueError("Unsupported CBOR indefinite/reserved length")
+        if major in (2,3):
+            value=take(n)
+            if major==3: value.decode("utf-8")
+        elif major in (4,5):
+            count=n*(2 if major==5 else 1)
+            if count>MAX_FIELDS-items: raise ValueError("CBOR item limit")
+            for _ in range(count): item(depth+1)
+        elif major==6: item(depth+1)
+        return major
+    top=item()
+    if pos!=len(raw): raise ValueError("Trailing CBOR data")
+    return {"top_level_major_type":top,"item_count":items,"major_type_counts":types,
+            "subset":"definite-length only; no semantic tag interpretation"}
+
+def sqlite_summary(raw):
+    if len(raw)<100 or not raw.startswith(b"SQLite format 3\0"):
+        raise ValueError("Invalid SQLite header")
+    page=int.from_bytes(raw[16:18],"big")
+    if page==1: page=65536
+    if page<512 or page>65536 or page&(page-1): raise ValueError("Invalid SQLite page size")
+    return {"page_size":page,"declared_pages":int.from_bytes(raw[28:32],"big"),
+            "header_only":True,"database_queries_executed":False}
+
+def yaml_summary(raw):
+    """Use parser events only, without resolving tags or constructing objects."""
+    import yaml
+    count=0; documents=0; aliases=0; depth=0
+    for event in yaml.parse(raw,Loader=yaml.SafeLoader):
+        count+=1
+        if isinstance(event,yaml.events.DocumentStartEvent): documents+=1
+        if isinstance(event,yaml.events.AliasEvent): aliases+=1
+        if isinstance(event,(yaml.events.MappingStartEvent,yaml.events.SequenceStartEvent)): depth+=1
+        if isinstance(event,(yaml.events.MappingEndEvent,yaml.events.SequenceEndEvent)): depth-=1
+        if count>MAX_FIELDS or depth>48: raise ValueError("YAML event/depth limit")
+    return {"event_count":count,"documents":documents,"alias_count":aliases,"objects_constructed":False}
+
 def structure_summary(raw,mode):
+    if mode=="cbor": return cbor_summary(raw)
+    if mode=="sqlite": return sqlite_summary(raw)
+    if mode=="yaml": return yaml_summary(raw)
     if mode=="protobuf": return protobuf_summary(raw)
     if mode=="json": obj=json.loads(raw)
     elif mode=="toml": obj=tomllib.loads(raw.decode("utf-8"))
@@ -198,7 +259,8 @@ def structure_summary(raw,mode):
     else: raise ValueError("Unsupported structure")
     return {"top_level_type":type(obj).__name__,"top_level_items":len(obj) if isinstance(obj,(dict,list,tuple)) else None}
 
-STRUCTURES={"json","xml","toml","csv","msgpack","protobuf"}
+STRUCTURES={"json","xml","toml","csv","msgpack","protobuf","cbor","sqlite","yaml"}
+COMPRESSIONS={"gzip","bzip2","xz","lzma","zlib","zstd","brotli","lz4"}
 
 def inspect(raw,mode="auto"):
     detected=identify(raw)
@@ -221,7 +283,20 @@ def inspect(raw,mode="auto"):
         except UnicodeError:
             result["valid_utf8"]=False
         # No decoded values exported by this automatic inspection path.
-        # The existing explicit reversible workspace codec is unchanged.
+        # Strong-signature nested compression may be validated on one explicitly selected file.
+        if chosen in COMPRESSIONS:
+            chain=[chosen]
+            budget=len(out)
+            next_kind=identify(out)
+            while next_kind in COMPRESSIONS and len(chain)<4 and budget<16*1024*1024:
+                out=decode_bytes(out,next_kind)
+                budget+=len(out)
+                chain.append(next_kind)
+                next_kind=identify(out)
+            result.update(compression_chain=chain,terminal_detected=next_kind,
+                          terminal_bytes=len(out),layer_limit_reached=next_kind in COMPRESSIONS)
+            if next_kind in STRUCTURES:
+                result["terminal_structure"]=structure_summary(out,next_kind)
     return result
 
 def annotation_body(source, start):

@@ -434,7 +434,7 @@ def doctor():
             print(f"{name:15} {tool(name)}")
         except NexError:
             print(f"{name:15} NOT FOUND (optional unless needed)")
-    for name in ("pyzipper", "pypdf", "msoffcrypto"):
+    for name in ("pyzipper", "pypdf", "msoffcrypto", "zstandard", "brotli", "msgpack", "lz4", "yaml"):
         try:
             __import__(name)
             print(f"{name:15} OK")

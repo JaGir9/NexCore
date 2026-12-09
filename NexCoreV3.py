@@ -30,6 +30,7 @@ import NexHybrid as hybrid
 import NexProduct as product
 import NexJadx as jadx
 import NexDecode as decoder
+import NexSmart as smart
 
 VERSION = "3.3.3"
 LIMIT = 32 * 1024 * 1024
@@ -378,6 +379,9 @@ def find_project(root):
 
 def archive_root(p, dest, args):
     for _ in range(5):
+        package_info=smart.package_summary(p)
+        if package_info and package_info["report_only"]:
+            return p
         kind = core.detect(p)
         if kind == "zip":
             p = core.zip_extract(p, dest)
@@ -393,7 +397,7 @@ def archive_root(p, dest, args):
         else:
             return p
         children = list(p.iterdir())
-        if len(children) == 1 and children[0].is_file() and core.detect(children[0]) in ("zip", "encrypted-zip", "rar", "7z", "nxc", "apk", "tar"):
+        if len(children) == 1 and children[0].is_file() and core.detect(children[0]) in ("zip", "encrypted-zip", "rar", "7z", "nxc", "apk", "tar", "aab"):
             p = children[0]
             dest = dest.parent / (dest.name + "-nested")
             continue
@@ -479,6 +483,17 @@ def recover(p, args):
         shutil.copy2(p, backup)
     with tempfile.TemporaryDirectory(prefix="nexcore-recovery-") as td:
         q = archive_root(backup, Path(td) / "unpacked", args)
+        package_info=smart.package_summary(q)
+        if package_info:
+            smart.write_report(reports,"PACKAGE_STRUCTURE",package_info)
+        if package_info and package_info["report_only"]:
+            smart.write_report(reports,"SMART_RECOVERY_STATUS",{"status":"REPORT_ONLY_PACKAGE",
+                "package_kind":package_info["kind"],"rebuild_available":False,"original_preserved":True,
+                "note":package_info["note"]})
+            print("PACKAGE:", package_info["kind"], "| REPORT_ONLY; original retained")
+            print("WORKSPACE:", ws)
+            print("See REPORTS/PACKAGE_STRUCTURE.txt. No rebuild workspace was created.")
+            return ws
         kind = core.detect(q)
         certs, warnings = [], []
         package = None
@@ -560,6 +575,8 @@ def recover(p, args):
     lines += ["WARNINGS / PERINGATAN"] + warnings
     (reports / "RECOVERY_HISTORY.txt").write_text("\n".join(lines), encoding="utf-8")
     project_report(ws, project, mapping)
+    smart.recovery_reports(ws, project, mapping)
+    print("SMART RECOVERY: see REPORTS/SMART_RECOVERY_STATUS.txt")
     print("NETWORK:", mapping["network_baseline"]["mode"], "(static indicators only)")
     print("SECURITY: REPORT_ONLY; see REPORTS/SECURITY_*.txt")
     print("WORKSPACE:", ws)
@@ -959,21 +976,22 @@ def tests():
                 with self.assertRaises(core.NexError):
                     within(Path(td), "../escape")
     suite = unittest.TestSuite([unittest.defaultTestLoader.loadTestsFromTestCase(CodecTests)])
-    from tests import test_network, test_v33, test_v331, test_jadx_recovery, test_decoder
+    from tests import test_network, test_v33, test_v331, test_jadx_recovery, test_decoder, test_smart
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_v331))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_v33))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_network))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_jadx_recovery))
     suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(test_decoder.DecoderTests))
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(test_smart))
     return unittest.TextTestRunner(verbosity=2).run(suite).wasSuccessful()
 
 def candidate_inputs(workspace, base=None, output=None):
     base = Path(base or Path(__file__).resolve().parent)
     output = Path(output or core.OUTPUT)
-    roots = [output, base / "PROJECTS", base] if workspace else [base / "INPUT", base]
+    roots = [output, base / "PROJECTS", base] if workspace else [base / "INPUT", base / "APK", base / "APKS", base]
     candidates = {}
     excluded = {".git", ".venv", "docs", "tests", "input", "projects", "output",
-                "tools", "backup", "logs", "cache", "__pycache__"}
+                "tools", "backup", "logs", "cache", "__pycache__", "apk", "apks"}
     accepted = {"apk", "zip", "encrypted-zip", "rar", "7z", "tar", "nxc",
                 "gradle", "flutter", "android-subproject", "buildozer", "web", "apktool-project"}
     for root in roots:
@@ -991,7 +1009,7 @@ def candidate_inputs(workspace, base=None, output=None):
                 # is nested. Recovery will require a unique supported root.
                 ok = root == base / "INPUT" or core.detect(p) in accepted
             elif p.is_file():
-                ok = p.suffix.lower() in (".apk", ".zip", ".rar", ".7z", ".tar", ".nxc", ".html", ".htm", ".tgz") or (root == base / "INPUT" and core.detect(p) in accepted)
+                ok = p.suffix.lower() in (".apk", ".apks", ".xapk", ".apkm", ".aab", ".zip", ".rar", ".7z", ".tar", ".nxc", ".html", ".htm", ".tgz") or (root == base / "INPUT" and core.detect(p) in accepted)
             else:
                 ok = False
             if ok:
@@ -1098,7 +1116,7 @@ def main():
             return 0
         while True:
             print("\nNEXCORE " + VERSION + " | UNIVERSAL REVERSIBLE ENGINE")
-            print("01. Full Auto Recovery + Report Only Audit / Bongkar")
+            print("01. Full Auto Smart Recovery + Report Only Audit / Bongkar")
             print("02. Full Auto Rebuild + Report Only Audit / Build ulang")
             print("03. Product fork / Salin produk independen")
             print("04. Create offline web app / Buat source baru")

@@ -80,6 +80,10 @@ public class MainActivity extends android.app.Activity {
         run(sys.executable, CLI, "recover", original, "--trusted", env=env)
         ws = latest(output, "original-workspace-*")
         assert (ws / "RECOVERY_MAP.json").is_file()
+        assert (ws / "REPORTS/PACKAGE_STRUCTURE.json").is_file()
+        assert (ws / "REPORTS/FORMAT_SURVEY.json").is_file()
+        assert (ws / "REPORTS/KOTLIN_METADATA_SUMMARY.json").is_file()
+        assert (ws / "REPORTS/SMART_RECOVERY_STATUS.json").is_file()
         assert (ws / "REPORTS/SECURITY_BEFORE.json").is_file()
         security_before = json.loads((ws / "REPORTS/SECURITY_BEFORE.json").read_text(encoding="utf-8"))
         assert security_before["schema"] == 2 and security_before["scope"] == "APK"

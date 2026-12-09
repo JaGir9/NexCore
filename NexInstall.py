@@ -34,7 +34,7 @@ GRADLE_URL = "https://services.gradle.org/distributions/gradle-8.9-bin.zip"
 MAX_DOWNLOAD = 2 * 1024**3
 MAX_EXTRACT = 4 * 1024**3
 REQ_CHECK = """import importlib.metadata as m, re, sys
-bounds = [('cryptography',(44,),(47,)), ('argon2-cffi',(23,1),(26,)), ('pyzipper',(0,3,6),(0,4)), ('pypdf',(5,),(7,)), ('msoffcrypto-tool',(5,),(6,)), ('zstandard',(0,23),(1,)), ('brotli',(1,1),(2,)), ('msgpack',(1,),(2,))]
+bounds = [('cryptography',(44,),(47,)), ('argon2-cffi',(23,1),(26,)), ('pyzipper',(0,3,6),(0,4)), ('pypdf',(5,),(7,)), ('msoffcrypto-tool',(5,),(6,)), ('zstandard',(0,23),(1,)), ('brotli',(1,1),(2,)), ('msgpack',(1,),(2,)), ('lz4',(4,3),(5,)), ('PyYAML',(6,),(7,))]
 def version(n):
     return tuple(map(int,re.match(r'\\d+(?:\\.\\d+)*',m.version(n)).group().split('.')))
 try:
